@@ -1,0 +1,3166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reading the Rift — Team Overview · Motion</title>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0/dist/fuse.min.js"></script>
+  <script src="data/d3_full.js"></script>
+  <script src="data/patch_changes.js"></script>
+  <style>
+    /* ── FONTS ─────────────────────────────────────────────────── */
+    @font-face {
+      font-family: 'BeaufortForLoL';
+      src: url('assets/fonts/BeaufortForLoL-OTF/BeaufortforLOL-Bold.otf') format('opentype');
+      font-weight: 700; font-style: normal;
+    }
+    @font-face {
+      font-family: 'BeaufortForLoL';
+      src: url('assets/fonts/BeaufortForLoL-OTF/BeaufortforLOL-Medium.otf') format('opentype');
+      font-weight: 600; font-style: normal;
+    }
+    @font-face {
+      font-family: 'BeaufortForLoL';
+      src: url('assets/fonts/BeaufortForLoL-OTF/BeaufortforLOL-Regular.otf') format('opentype');
+      font-weight: 400; font-style: normal;
+    }
+    @font-face {
+      font-family: 'Spiegel';
+      src: url('assets/fonts/Spiegel-TTF/Spiegel_TT_Regular.ttf') format('truetype');
+      font-weight: 400; font-style: normal;
+    }
+    @font-face {
+      font-family: 'Spiegel';
+      src: url('assets/fonts/Spiegel-TTF/Spiegel_TT_SemiBold.ttf') format('truetype');
+      font-weight: 600; font-style: normal;
+    }
+    @font-face {
+      font-family: 'Spiegel';
+      src: url('assets/fonts/Spiegel-TTF/Spiegel_TT_Bold.ttf') format('truetype');
+      font-weight: 700; font-style: normal;
+    }
+
+    /* ── TOKENS ─────────────────────────────────────────────────── */
+    :root {
+      --gold-lightest: #f3e2d2;
+      --gold-light:    #cebf86;
+      --gold-mid:      #d4a964;
+      --gold-dark:     #7e5915;
+      --gold-darkest:  #493503;
+      --hextech-lightest: #c3fbfc;
+      --hextech-light:    #01ccb9;
+      --hextech-mid:      #009baf;
+      --hextech-dark:     #01303a;
+      --hextech-darkest:  #071224;
+      --dark-lightest: #6c6c64;
+      --dark-light:    #444547;
+      --dark-mid:      #2a2e37;
+      --dark-dark:     #1d2730;
+      --dark-darkest:  #04131a;
+      --lck: #5dade2; --lpl: #c0392b; --lec: #8e44ad; --lta: #e67e22; --lcp: #27ae60;
+      --sp-outer: 1.5vw; --sp-gap: 0.8vw; --sp-inner: 1vw;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; background: none; border: none; cursor: pointer; }
+
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--dark-darkest);
+      color: var(--gold-lightest);
+      font-family: 'Spiegel', sans-serif;
+      font-size: 15px; font-weight: 400;
+    }
+
+    .page {
+      display: flex; flex-direction: column;
+      width: 100vw; height: 100vh;
+      padding: var(--sp-outer); gap: var(--sp-gap);
+      background:
+        radial-gradient(ellipse 80% 50% at 50% 0%, rgba(1,48,58,0.4) 0%, transparent 70%),
+        var(--dark-darkest);
+    }
+
+    .fr { position: relative; }
+
+    .divider { display: flex; align-items: center; flex-shrink: 0; height: 10px; }
+    .divider::before, .divider::after {
+      content: ''; flex: 1; height: 1px;
+      background: linear-gradient(to right, transparent, var(--gold-dark) 20%, var(--gold-dark) 80%, transparent);
+    }
+    .divider .gem {
+      width: 7px; height: 7px; background: var(--gold-mid);
+      transform: rotate(45deg); flex-shrink: 0; margin: 0 10px;
+    }
+
+    .sec-label {
+      font-family: 'Spiegel', sans-serif; font-size: 13px; font-weight: 400;
+      color: var(--hextech-mid); text-transform: uppercase; letter-spacing: 0.12em;
+      flex-shrink: 0;
+    }
+    .panel-title {
+      font-family: 'BeaufortForLoL', serif; font-size: 18px; font-weight: 600;
+      color: var(--gold-mid); text-transform: uppercase; letter-spacing: 0.06em;
+      flex-shrink: 0; line-height: 1;
+    }
+
+    /* Tooltip */
+    .tt {
+      position: fixed; background: var(--dark-dark);
+      border: 1px solid rgba(212,169,100,0.3); padding: 5px 8px;
+      font-family: 'Spiegel', sans-serif; font-size: 13px;
+      color: var(--gold-lightest); pointer-events: none; z-index: 1000;
+      white-space: pre-line; line-height: 1.5; max-width: 280px;
+    }
+
+    /* ── TOP NAV ─────────────────────────────────────────────────── */
+    .topnav {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .back-link {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-family: 'Spiegel', sans-serif; font-size: 13px; font-weight: 400;
+      color: var(--hextech-mid); text-transform: uppercase; letter-spacing: 0.1em;
+      transition: color 0.15s;
+    }
+    .back-link:hover { color: var(--hextech-light); }
+    .back-link svg { width: 12px; height: 12px; }
+    .page-title {
+      font-family: 'BeaufortForLoL', serif; font-size: 24px; font-weight: 700;
+      color: var(--gold-mid); text-transform: uppercase; letter-spacing: 0.06em;
+    }
+    .topnav-right { display: flex; flex-direction: row; align-items: center; gap: 10px; }
+
+    /* Split filter buttons */
+    .split-filter { display: flex; gap: 4px; align-items: center; }
+    .split-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+      padding: 3px 10px; border: 1px solid rgba(212,169,100,0.2);
+      background: none; cursor: pointer; min-height: 32px;
+      transition: border-color 0.15s;
+    }
+    .split-btn.active { border-color: var(--hextech-mid); }
+    .split-btn-name {
+      font-family: 'Spiegel', sans-serif; font-size: 12px; font-weight: 400;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--dark-lightest); transition: color 0.15s;
+    }
+    .split-btn.active .split-btn-name { color: var(--hextech-mid); }
+    .split-btn-range {
+      font-family: 'Spiegel', sans-serif; font-size: 10px; font-weight: 400;
+      color: rgba(212,169,100,0.35); letter-spacing: 0.03em;
+    }
+    .split-btn.active .split-btn-range { color: rgba(0,155,175,0.55); }
+
+    /* ── FILTER BAR ──────────────────────────────────────────────── */
+    .filter-team-label-group {
+      display: flex; flex-direction: column; align-items: center; gap: 2px; flex-shrink: 0;
+    }
+    .filter-team-wr {
+      font-family: 'BeaufortForLoL', serif; font-size: 16px; font-weight: 700; line-height: 1;
+      color: var(--hextech-light);
+    }
+    .team-filters {
+      display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+      padding: calc(var(--sp-inner) * 0.7) calc(var(--sp-inner) * 1.5);
+      background: linear-gradient(135deg, #0b1e2c 0%, #071224 60%, #04131a 100%);
+    }
+    .filter-vsep {
+      width: 1px; height: 20px; background: rgba(212,169,100,0.15); flex-shrink: 0;
+    }
+    .team-select {
+      appearance: none; -webkit-appearance: none;
+      background: rgba(1,48,58,0.45); border: 1px solid rgba(212,169,100,0.2);
+      color: var(--gold-lightest); font-family: 'Spiegel', sans-serif;
+      font-size: 13px; font-weight: 400; padding: 3px 22px 3px 8px;
+      letter-spacing: 0.04em; outline: none; cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23d4a964' opacity='0.5'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 6px center;
+      max-width: 160px; min-width: 110px;
+    }
+    .team-select:focus { border-color: rgba(0,155,175,0.5); }
+    .team-select option, .team-select optgroup { background: #0d1e2a; }
+
+    /* ── TEAM IDENTITY ───────────────────────────────────────────── */
+    .team-identity {
+      display: flex; align-items: stretch;
+      gap: 0;
+      padding: calc(var(--sp-inner) * 0.7) calc(var(--sp-inner) * 1.5);
+      background: linear-gradient(135deg, #0b1e2c 0%, #071224 60%, #04131a 100%);
+      flex-shrink: 0;
+    }
+
+    .identity-main {
+      display: flex; flex-direction: column; justify-content: center;
+      gap: 4px; flex-shrink: 0; padding-right: calc(var(--sp-inner) * 1.5);
+      min-width: 140px; max-width: 200px;
+    }
+
+    .team-name-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .team-title {
+      font-family: 'BeaufortForLoL', serif; font-size: 26px; font-weight: 700;
+      color: var(--gold-mid); text-transform: uppercase; letter-spacing: 0.06em;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px;
+      cursor: pointer; transition: color 0.12s, background 0.12s; user-select: none;
+      padding: 2px 6px; width: fit-content;
+    }
+    .team-title:hover { color: var(--gold-light); background: rgba(212,169,100,0.06); }
+    .team-title.selected { color: var(--hextech-light); background: rgba(1,204,185,0.08); outline: 1px solid rgba(1,204,185,0.28); }
+
+    .team-region-badge {
+      font-family: 'Spiegel', sans-serif; font-size: 12px; font-weight: 400;
+      text-transform: uppercase; letter-spacing: 0.1em;
+      border: 1px solid rgba(212,169,100,0.3); padding: 2px 7px;
+      flex-shrink: 0;
+    }
+
+    .team-stat-row { display: flex; align-items: baseline; gap: 8px; }
+    .team-stat-big {
+      font-family: 'BeaufortForLoL', serif; font-size: 22px; font-weight: 700;
+      color: var(--hextech-light); line-height: 1;
+    }
+    .team-stat-sub {
+      font-family: 'Spiegel', sans-serif; font-size: 12px; font-weight: 400;
+      color: var(--dark-lightest); text-transform: uppercase; letter-spacing: 0.08em;
+    }
+
+    .identity-sep {
+      width: 1px; align-self: stretch;
+      background: rgba(212,169,100,0.12); flex-shrink: 0;
+      margin: 4px calc(var(--sp-inner) * 1.5) 4px 0;
+    }
+
+    /* Players Component */
+    .players-component { flex: 1; display: flex; gap: 0; min-width: 0; }
+
+    .player-lane-slot {
+      flex: 1; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 5px; padding: 6px 4px;
+      border-right: 1px solid rgba(212,169,100,0.06); min-width: 0;
+    }
+    .player-lane-slot:last-child { border-right: none; }
+
+    .player-lane-icon { width: 20px; height: 20px; opacity: 0.5; flex-shrink: 0; }
+
+    .player-names-wrap {
+      display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%;
+    }
+    .player-names-split { display: flex; gap: 3px; width: 100%; justify-content: center; }
+
+    .player-name-tag {
+      font-family: 'Spiegel', sans-serif; font-size: 13px; font-weight: 600;
+      color: var(--gold-lightest); text-align: center;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+    }
+    .player-name-tag.split { font-size: 12px; max-width: 48%; color: rgba(243,226,210,0.7); }
+
+    .player-game-count {
+      font-family: 'Spiegel', sans-serif; font-size: 11px; font-weight: 400;
+      color: var(--dark-lightest); text-transform: uppercase; letter-spacing: 0.06em;
+    }
+
+    .player-group {
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      cursor: pointer; padding: 4px 6px; width: 100%;
+      transition: background 0.12s; flex-shrink: 0;
+    }
+    .player-group:hover { background: rgba(212,169,100,0.06); }
+    .player-group.selected {
+      background: rgba(1,204,185,0.08);
+      outline: 1px solid rgba(1,204,185,0.28);
+    }
+    .player-group .player-lane-icon { transition: opacity 0.12s; }
+    .player-group:hover .player-lane-icon,
+    .player-group.selected .player-lane-icon { opacity: 1; }
+    .player-group-name {
+      font-family: 'Spiegel', sans-serif; font-size: 13px; font-weight: 600;
+      color: var(--gold-lightest); text-align: center;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+      transition: color 0.12s;
+    }
+    .player-group:hover .player-group-name { color: var(--gold-mid); }
+    .player-group.selected .player-group-name { color: var(--hextech-light); }
+    .player-secondary {
+      font-family: 'Spiegel', sans-serif; font-size: 12px; font-weight: 400;
+      color: rgba(243,226,210,0.35); text-align: center;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+    }
+    .player-sep {
+      width: 65%; height: 1px; flex-shrink: 0; margin: 3px 0;
+      background: rgba(212,169,100,0.14);
+    }
+
+    /* ── BOTTOM SECTION ──────────────────────────────────────────── */
+    .bottom-section { flex: 1; display: flex; gap: var(--sp-gap); min-height: 0; }
+
+    .bottom-panel {
+      flex: 1; display: flex; flex-direction: column; gap: var(--sp-gap);
+      background: linear-gradient(170deg, #0d1e2a 0%, #071224 100%);
+      padding: var(--sp-inner); min-height: 0; min-width: 0;
+    }
+
+    /* ── PICK/BAN ────────────────────────────────────────────────── */
+    .pb-wrapper { flex: 1; display: flex; flex-direction: column; gap: 5px; min-height: 0; }
+
+    .pb-controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    .pb-sort-group { display: flex; gap: 4px; flex-shrink: 0; }
+    .pb-sort-btn {
+      display: inline-flex; align-items: center;
+      font-family: 'Spiegel', sans-serif; font-size: 12px; font-weight: 400;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      padding: 3px 8px; border: 1px solid;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+    .pb-btn-line { width: 16px; height: 6px; margin-right: 5px; flex-shrink: 0; }
+    #pb-sort-pick   { color: rgba(0,155,175,0.55);   border-color: rgba(0,155,175,0.25); }
+    #pb-sort-ban    { color: rgba(212,169,100,0.55);  border-color: rgba(212,169,100,0.25); }
+    #pb-sort-threat { color: rgba(255,255,255,0.35); border-color: rgba(255,255,255,0.18); }
+    #pb-sort-pick.active   { color: #009baf;               border-color: #009baf;               background: rgba(0,155,175,0.12); }
+    #pb-sort-ban.active    { color: #d4a964;               border-color: #d4a964;               background: rgba(212,169,100,0.12); }
+    #pb-sort-threat.active { color: rgba(255,255,255,0.85); border-color: rgba(255,255,255,0.5); background: rgba(255,255,255,0.07); }
+
+    .pb-search {
+      flex: 1; background: rgba(1,48,58,0.4);
+      border: 1px solid rgba(212,169,100,0.15);
+      color: var(--gold-lightest); font-family: 'Spiegel', sans-serif;
+      font-size: 13px; padding: 3px 8px; outline: none; min-width: 0;
+    }
+    .pb-search::placeholder { color: var(--dark-lightest); }
+    .pb-search:focus { border-color: rgba(0,155,175,0.4); }
+
+    /* Column header row */
+    .pb-col-header {
+      display: flex; align-items: center; flex-shrink: 0; height: 16px;
+      padding-left: 96px; gap: 0;
+    }
+    .pb-col-picks { flex: 1; font-family:'Spiegel',sans-serif; font-size:10px; font-weight:400; text-transform:uppercase; letter-spacing:0.1em; color:var(--hextech-mid); padding-left:26px; }
+    .pb-col-wr    { width:62px; flex-shrink:0; font-family:'Spiegel',sans-serif; font-size:10px; font-weight:400; text-transform:uppercase; letter-spacing:0.1em; color:rgba(212,169,100,0.55); text-align:right; padding-right:5px; }
+
+    .pb-scroll-outer { flex: 1; min-height: 0; display: flex; flex-direction: row; gap: 4px; overflow: hidden; }
+    .pb-scroll { flex: 1; height: 100%; overflow-y: scroll; overflow-x: hidden; scrollbar-width: none; }
+    .pb-scroll::-webkit-scrollbar { display: none; }
+    .pb-scrollbar-track { width: 4px; flex-shrink: 0; background: rgba(255,255,255,0.07); border-radius: 2px; position: relative; }
+    .pb-scrollbar-thumb {
+      position: absolute; left: 0; width: 100%;
+      background: rgba(212,169,100,0.55); border-radius: 2px; cursor: pointer;
+      transition: background 0.15s;
+    }
+    .pb-scrollbar-thumb:hover { background: rgba(212,169,100,0.85); }
+
+    .pb-row {
+      display: flex; align-items: stretch; height: 68px;
+      border-bottom: 1px solid rgba(212,169,100,0.06);
+      cursor: pointer; transition: background 0.12s;
+    }
+    .pb-row:hover { background: rgba(1,48,58,0.25); }
+
+    .pb-champ-id {
+      width: 96px; flex-shrink: 0; display: flex; align-items: center;
+      gap: 6px; padding: 0 6px 0 2px;
+    }
+    .pb-champ-icon {
+      width: 28px; height: 28px; flex-shrink: 0;
+      object-fit: cover; image-rendering: crisp-edges;
+      border: 1px solid rgba(212,169,100,0.15);
+    }
+    .pb-champ-name {
+      font-family: 'Spiegel', sans-serif; font-size: 13px; font-weight: 600;
+      color: var(--gold-lightest); white-space: nowrap; overflow: hidden;
+      text-overflow: ellipsis; flex: 1; min-width: 0;
+    }
+
+    .pb-chart-wrap {
+      flex: 1; min-width: 0; position: relative; overflow: hidden;
+    }
+    .pb-chart-wrap svg {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: visible;
+    }
+
+    .pb-xaxis-wrap {
+      flex-shrink: 0; height: 26px; display: flex; align-items: center;
+    }
+    .pb-xaxis-wrap svg { display: block; overflow: visible; flex-shrink: 0; }
+    .pb-axis-patches-lbl { width: 96px; flex-shrink: 0; font-family:'Spiegel',sans-serif; font-size:10px; font-weight:400; text-transform:uppercase; letter-spacing:0.08em; color:rgba(212,169,100,0.35); display:flex; align-items:center; padding-left:2px; }
+    .pb-axis-wr-spacer    { width: 52px; flex-shrink: 0; font-family:'Spiegel',sans-serif; font-size:10px; font-weight:400; text-transform:uppercase; letter-spacing:0.08em; color:rgba(212,169,100,0.45); text-align:right; padding-right:5px; display:flex; align-items:center; justify-content:flex-end; }
+    .pb-axis-rgn-wr-spacer { width: 56px; flex-shrink: 0; font-family:'Spiegel',sans-serif; font-size:10px; font-weight:400; text-transform:uppercase; letter-spacing:0.08em; color:rgba(212,169,100,0.45); text-align:right; padding-right:5px; display:flex; align-items:center; justify-content:flex-end; }
+
+    .pb-wr {
+      width: 52px; flex-shrink: 0;
+      display: flex; flex-direction: column;
+      justify-content: center; align-items: flex-end;
+      padding-right: 5px; gap: 1px;
+    }
+    .pb-rgn-wr {
+      width: 56px; flex-shrink: 0;
+      display: flex; flex-direction: column;
+      justify-content: center; align-items: flex-end;
+      padding-right: 5px; gap: 1px;
+      border-left: 1px solid rgba(212,169,100,0.08);
+    }
+    .pb-wr-lbl {
+      font-family: 'Spiegel', sans-serif; font-size: 10px; font-weight: 400;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      color: rgba(212,169,100,0.45);
+    }
+    .pb-wr-val {
+      font-family: 'Spiegel', sans-serif; font-size: 13px; font-weight: 600;
+    }
+
+    /* Popup */
+    .pb-popup-overlay {
+      position: fixed; inset: 0; background: rgba(4,19,26,0.7);
+      z-index: 500; display: flex; align-items: center; justify-content: center;
+    }
+    .pb-popup {
+      background: var(--dark-dark); border: 1px solid rgba(212,169,100,0.3);
+      max-width: 88vw; max-height: 84vh; width: 780px;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .pb-popup-chart-wrap { height: 220px; position: relative; flex-shrink: 0; }
+    .pb-popup-legend {
+      display: flex; gap: 16px; flex-shrink: 0; padding: 4px 0;
+    }
+    .pb-popup-legend-item {
+      display: flex; align-items: center; gap: 6px;
+      font-family: 'Spiegel', sans-serif; font-size: 12px; color: rgba(212,169,100,0.55);
+    }
+    .pb-popup-teams-label {
+      font-family: 'Spiegel', sans-serif; font-size: 13px; font-weight: 400;
+      color: var(--hextech-mid); text-transform: uppercase; letter-spacing: 0.1em; flex-shrink: 0;
+    }
+    .pb-popup-header {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 16px 10px; border-bottom: 1px solid rgba(212,169,100,0.15);
+      flex-shrink: 0;
+    }
+    .pb-popup-title {
+      font-family: 'BeaufortForLoL', serif; font-size: 18px; font-weight: 600;
+      color: var(--gold-mid); text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .pb-popup-close {
+      margin-left: auto; font-family: 'Spiegel', sans-serif; font-size: 13px;
+      color: var(--dark-lightest); text-transform: uppercase; letter-spacing: 0.1em;
+      transition: color 0.15s;
+    }
+    .pb-popup-close:hover { color: var(--gold-mid); }
+    .pb-popup-body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+    .pb-popup-stats { display: flex; gap: 24px; }
+    .pb-popup-stat { display: flex; flex-direction: column; gap: 3px; }
+    .pb-popup-stat-val {
+      font-family: 'BeaufortForLoL', serif; font-size: 28px; font-weight: 700;
+      color: var(--hextech-light); line-height: 1;
+    }
+    .pb-popup-stat-lbl {
+      font-family: 'Spiegel', sans-serif; font-size: 12px;
+      color: var(--dark-lightest); text-transform: uppercase; letter-spacing: 0.08em;
+    }
+    .pb-popup-wl {
+      font-family: 'Spiegel', sans-serif; font-size: 14px; color: var(--gold-lightest);
+    }
+    .pb-popup-wl .w { color: var(--hextech-light); }
+    .pb-popup-wl .l { color: rgba(192,57,43,0.9); }
+
+    /* ── PLAYSTYLE ───────────────────────────────────────────────── */
+    .ps-header { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex-shrink: 0; }
+    .ps-header-row { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+
+    .ps-view-switcher { display: flex; gap: 4px; }
+    .ps-view-btn {
+      font-family: 'Spiegel', sans-serif; font-size: 12px; font-weight: 400;
+      text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 10px;
+      border: 1px solid rgba(212,169,100,0.2); color: var(--dark-lightest);
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .ps-view-btn.active { border-color: var(--hextech-mid); color: var(--hextech-mid); }
+    .ps-view-btn:hover:not(.active) { border-color: rgba(212,169,100,0.4); color: var(--gold-light); }
+
+    /* Role tabs */
+    .role-tabs { display: flex; gap: 4px; flex-shrink: 0; }
+    .role-tab {
+      display: flex; align-items: center; gap: 4px; padding: 3px 8px;
+      border: 1px solid rgba(212,169,100,0.15);
+      font-family: 'Spiegel', sans-serif; font-size: 12px; font-weight: 400;
+      text-transform: uppercase; letter-spacing: 0.06em; color: var(--dark-lightest);
+      transition: border-color 0.15s, color 0.15s, background 0.15s; cursor: pointer;
+    }
+    .role-tab.active { border-color: rgba(212,169,100,0.5); color: var(--gold-light); background: rgba(212,169,100,0.06); }
+    .role-tab:hover:not(.active) { border-color: rgba(212,169,100,0.3); color: rgba(212,169,100,0.6); }
+    .role-tab-icon { width: 12px; height: 12px; opacity: 0.6; flex-shrink: 0; }
+    .role-tab.active .role-tab-icon { opacity: 1; }
+
+    /* Table view */
+    .ps-table-view { flex: 1; display: flex; flex-direction: column; gap: 5px; min-height: 0; }
+    .ps-table-wrap { flex: 1; display: flex; flex-direction: row; min-height: 0; gap: 4px; }
+    .ps-table-scroll { flex: 1; overflow-y: scroll; min-height: 0; scrollbar-width: none; }
+    .ps-table-scroll::-webkit-scrollbar { display: none; }
+    .ps-scrollbar-track { width: 4px; flex-shrink: 0; background: rgba(255,255,255,0.07); border-radius: 2px; position: relative; }
+    .ps-scrollbar-thumb { position: absolute; left: 0; width: 100%; background: rgba(212,169,100,0.55); border-radius: 2px; cursor: pointer; transition: background 0.15s; }
+    .ps-scrollbar-thumb:hover { background: rgba(212,169,100,0.85); }
+
+    .ps-table { width: 100%; border-collapse: collapse; }
+    .ps-table th {
+      font-family: 'Spiegel', sans-serif; font-size: 12px; font-weight: 400;
+      text-transform: uppercase; letter-spacing: 0.09em; color: var(--hextech-mid);
+      text-align: center; padding: 4px 8px;
+      border-bottom: 1px solid rgba(212,169,100,0.12);
+      white-space: nowrap; position: sticky; top: 0; background: #071224; z-index: 1;
+    }
+    .ps-table th:first-child { text-align: left; }
+    .ps-table td {
+      font-family: 'Spiegel', sans-serif; font-size: 14px; font-weight: 400;
+      color: var(--gold-lightest); text-align: center; padding: 10px 8px;
+      border-bottom: 1px solid rgba(212,169,100,0.05);
+    }
+    .ps-table td:first-child {
+      text-align: left; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.06em; font-size: 13px; white-space: normal;
+      max-width: 80px; word-break: break-word;
+    }
+    .ps-table td.ps-na { color: var(--dark-lightest); font-style: italic; font-size: 12px; }
+    .ps-ast { font-size: 11px; color: rgba(230,126,34,0.8); cursor: help; margin-left: 1px; vertical-align: super; line-height: 1; }
+
+    .ps-footnote { font-family: 'Spiegel', sans-serif; font-size: 11px; font-weight: 400; color: var(--dark-lightest); flex-shrink: 0; }
+
+    .ps-wr-feature {
+      flex-shrink: 0; display: flex; align-items: center; justify-content: center; gap: 20px; padding: 4px 2px;
+      font-family: 'Spiegel', sans-serif;
+    }
+    .ps-wr-stat { display: flex; flex-direction: column; gap: 3px; }
+    .ps-wr-label {
+      font-size: 11px; font-weight: 400; color: var(--hextech-mid);
+      text-transform: uppercase; letter-spacing: 0.1em;
+    }
+    .ps-wr-label.dim { color: var(--dark-lightest); }
+    .ps-wr-val {
+      font-family: 'BeaufortForLoL', serif; font-size: 22px; font-weight: 700;
+      line-height: 1;
+    }
+    .ps-wr-val.sm {
+      font-size: 16px; font-weight: 600; opacity: 0.7;
+    }
+    .ps-wr-sub {
+      font-size: 12px; color: var(--dark-lightest); margin-top: 1px;
+    }
+    .ps-wr-sep {
+      width: 1px; height: 32px; background: rgba(212,169,100,0.14); flex-shrink: 0;
+    }
+
+    /* Radar view */
+    .ps-radar-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+    .ps-radar-svg-wrap { flex: 1; min-height: 0; position: relative; overflow: visible; }
+    .ps-radar-svg-wrap svg { display: block; overflow: visible; }
+
+    /* ═══════════════════════════════════════════════════════════
+       MOTION — Hextech activation system (motion.md)
+       Sequence: frame → glow → lines → content → data → idle
+    ═══════════════════════════════════════════════════════════ */
+
+    /* Page starts dark — entrance sequence reveals it */
+    .page { opacity: 0; }
+
+    /* Subtle scan-line texture over entire page */
+    .page > * { position: relative; z-index: 1; }
+
+    /* Divider: contracted by default, activated by JS adding .div-active */
+    .divider::before { transform: scaleX(0); transform-origin: 100% 50%; }
+    .divider::after  { transform: scaleX(0); transform-origin: 0%   50%; }
+    .divider .gem    { opacity: 0; animation: none; transform: rotate(45deg) scale(0.4); }
+
+    @keyframes gemActivate {
+      0%   { opacity: 0;   transform: rotate(45deg) scale(0.4);  box-shadow: none; }
+      18%  { opacity: 1;   transform: rotate(45deg) scale(1.1);  }
+      30%  { opacity: 0.7; transform: rotate(45deg) scale(0.8);  box-shadow: 0 0 6px 2px rgba(212,169,100,0.35); }
+      58%  { opacity: 1;   transform: rotate(45deg) scale(1.6);  box-shadow: 0 0 16px 5px rgba(212,169,100,0.75); }
+      80%  { transform: rotate(45deg) scale(0.95);               box-shadow: 0 0 4px 1px rgba(212,169,100,0.15); }
+      100% { opacity: 0.5; transform: rotate(45deg) scale(1);    box-shadow: none; }
+    }
+    @keyframes divLineReveal {
+      0%   { transform: scaleX(0);     }
+      14%  { transform: scaleX(0.38);  }
+      30%  { transform: scaleX(0);     }
+      44%  { transform: scaleX(0);     }
+      88%  { transform: scaleX(1.025); }
+      100% { transform: scaleX(1);     }
+    }
+    @keyframes gemPulse {
+      0%,100% { opacity: 0.5; transform: rotate(45deg) scale(1);    }
+      50%      { opacity: 1;   transform: rotate(45deg) scale(1.25); }
+    }
+    .divider.div-active .gem {
+      animation:
+        gemActivate 680ms cubic-bezier(0.16,1,0.3,1) both,
+        gemPulse    4s   ease-in-out infinite 680ms;
+    }
+    .divider.div-active::before {
+      animation: divLineReveal 650ms cubic-bezier(0.16,1,0.3,1) 90ms both;
+      transform-origin: 100% 50%;
+    }
+    .divider.div-active::after {
+      animation: divLineReveal 650ms cubic-bezier(0.16,1,0.3,1) 90ms both;
+      transform-origin: 0% 50%;
+    }
+
+    /* Active split-btn — stabilized energy glow cycle */
+    @keyframes activeGlow {
+      0%,100% { box-shadow: 0 0 0   0 rgba(1,204,185,0);       }
+      50%      { box-shadow: 0 0 10px 1px rgba(1,204,185,0.28); }
+    }
+    .split-btn.active { animation: activeGlow 3s ease-in-out infinite; }
+    .split-btn.active:hover { animation: none; }
+
+    /* Split-btn click ripple */
+    .split-btn { position: relative; overflow: hidden; }
+    .split-btn::after {
+      content: ''; position: absolute; inset: 0;
+      background: rgba(1,204,185,0.2); opacity: 0; pointer-events: none;
+      transition: opacity 0.35s;
+    }
+    .split-btn:active::after { opacity: 1; transition: none; }
+
+    /* Pick/ban row staggered entrance */
+    @keyframes pbRowIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .pb-row-anim { animation: pbRowIn 0.3s ease forwards; opacity: 0; }
+
+    /* Mechanical ghost collapse for leaving champion rows */
+    @keyframes pb-ghost-collapse {
+      0%   { height: 68px; opacity: 1; }
+      70%  { opacity: 0.3; }
+      100% { height: 0px;  opacity: 0; }
+    }
+    .pb-ghost-collapse {
+      animation: pb-ghost-collapse 200ms cubic-bezier(0.4,0,1,1) forwards;
+      overflow: hidden;
+    }
+
+    /* Panel hover — subtle edge illumination */
+    .bottom-panel { transition: box-shadow 0.25s; }
+    .bottom-panel:hover { box-shadow: 0 0 0 1px rgba(1,204,185,0.07) inset; }
+
+    /* ── COMPARE BAR ────────────────────────────────────────────── */
+    .ps-compare-bar {
+      display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+      flex-wrap: wrap; min-height: 24px;
+    }
+    .ps-compare-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      border: 1px solid; padding: 2px 7px 2px 4px;
+      font-family: 'Spiegel', sans-serif; font-size: 12px; font-weight: 400;
+      letter-spacing: 0.04em; white-space: nowrap; max-width: 160px;
+    }
+    .ps-compare-chip span {
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .ps-compare-chip-x {
+      font-size: 15px; line-height: 1; padding: 0; color: inherit;
+      opacity: 0.55; transition: opacity 0.12s; cursor: pointer; flex-shrink: 0;
+    }
+    .ps-compare-chip-x:hover { opacity: 1; }
+    .ps-compare-select {
+      appearance: none; -webkit-appearance: none;
+      background: rgba(1,48,58,0.45); border: 1px solid rgba(212,169,100,0.2);
+      color: var(--dark-lightest); font-family: 'Spiegel', sans-serif;
+      font-size: 12px; font-weight: 400; padding: 2px 20px 2px 7px;
+      letter-spacing: 0.04em; outline: none; cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%23d4a964' opacity='0.4'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 5px center;
+      transition: border-color 0.15s;
+    }
+    .ps-compare-select:focus { border-color: rgba(0,155,175,0.4); }
+    .ps-compare-select:disabled { opacity: 0.3; cursor: not-allowed; }
+    .ps-compare-select option, .ps-compare-select optgroup { background: #0d1e2a; }
+  </style>
+</head>
+<body>
+  <div class="page">
+
+    <!-- TOP NAV -->
+    <nav class="topnav">
+      <a href="overview_motion.html" class="back-link">
+        <svg viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M10 6H2M5 2L1 6l4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+        </svg>
+        Return to Overview
+      </a>
+      <div class="topnav-right">
+        <span class="team-region-badge" id="team-region-badge">—</span>
+        <span class="page-title" id="page-team-title">Team Overview</span>
+      </div>
+    </nav>
+
+    <!-- FILTERS + TEAM IDENTITY -->
+    <div class="team-filters fr" id="team-filters">
+      <div class="filter-team-label-group">
+        <span class="sec-label">Team</span>
+        <span id="filter-team-wr" class="filter-team-wr">—</span>
+      </div>
+      <select class="team-select" id="team-select" title="Switch team"></select>
+      <div class="filter-vsep"></div>
+      <div class="players-component" id="players-component"><!-- injected --></div>
+      <div class="filter-vsep"></div>
+      <span class="sec-label">Patches</span>
+      <div class="split-filter" id="split-filter">
+        <button class="split-btn active" id="pb-split-all" data-split="all">
+          <span class="split-btn-name">All</span>
+        </button>
+        <button class="split-btn" id="pb-split-s1" data-split="split1">
+          <span class="split-btn-name">Split 1</span>
+          <span class="split-btn-range">15.6 – 15.11</span>
+        </button>
+        <button class="split-btn" id="pb-split-s2" data-split="split2">
+          <span class="split-btn-name">Split 2</span>
+          <span class="split-btn-range">15.13 – 15.17</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="divider"><span class="gem"></span></div>
+
+    <!-- BOTTOM SECTION -->
+    <div class="bottom-section">
+
+      <!-- Pick/Ban Panel -->
+      <div class="bottom-panel fr" id="pickban-panel">
+        <span class="panel-title">Champion Draft</span>
+        <div class="pb-wrapper" id="pb-wrapper">
+          <div class="pb-controls">
+            <div class="pb-sort-group">
+              <button class="pb-sort-btn active" id="pb-sort-pick"><svg class="pb-btn-line" viewBox="0 0 16 6"><line x1="0" y1="3" x2="16" y2="3" stroke="currentColor" stroke-width="1.5"/></svg>Pick Rate</button>
+              <button class="pb-sort-btn" id="pb-sort-ban"><svg class="pb-btn-line" viewBox="0 0 16 6"><line x1="0" y1="3" x2="16" y2="3" stroke="currentColor" stroke-width="1.5"/></svg>Ban Rate</button>
+              <button class="pb-sort-btn" id="pb-sort-threat"><svg class="pb-btn-line" viewBox="0 0 16 6"><line x1="0" y1="3" x2="16" y2="3" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3,2"/></svg>Threat</button>
+            </div>
+            <input class="pb-search" id="pb-search" type="text" placeholder="Search champion…" autocomplete="off"/>
+          </div>
+          <div class="pb-scroll-outer" id="pb-scroll-outer">
+            <div class="pb-scroll" id="pb-scroll"></div>
+            <div class="pb-scrollbar-track" id="pb-scrollbar-track">
+              <div class="pb-scrollbar-thumb" id="pb-scrollbar-thumb"></div>
+            </div>
+          </div>
+          <div class="pb-xaxis-wrap" id="pb-xaxis-wrap">
+            <div class="pb-axis-patches-lbl">Patches</div>
+            <svg id="pb-xaxis-svg"></svg>
+            <div class="pb-axis-wr-spacer">WR</div>
+            <div class="pb-axis-rgn-wr-spacer">RGN WR</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Playstyle Panel -->
+      <div class="bottom-panel fr" id="playstyle-panel">
+        <div class="ps-header">
+          <span class="panel-title">Playstyle</span>
+          <div class="ps-view-switcher">
+            <button class="ps-view-btn active" id="ps-btn-table" data-view="table">Team</button>
+            <button class="ps-view-btn" id="ps-btn-radar" data-view="radar">Player</button>
+          </div>
+        </div>
+
+        <!-- Table view -->
+        <div class="ps-table-view" id="ps-table-view">
+          <div class="ps-table-wrap">
+            <div class="ps-table-scroll" id="ps-table-scroll">
+              <table class="ps-table" id="ps-table">
+                <thead>
+                  <tr>
+                    <th></th>
+                    <th>Game Length</th>
+                    <th>CKPM</th>
+                    <th>Objectives</th>
+                    <th>Carry Role</th>
+                    <th>Delta Damage</th>
+                    <th>Delta Gold</th>
+                  </tr>
+                </thead>
+                <tbody id="ps-tbody"></tbody>
+              </table>
+            </div>
+            <div class="ps-scrollbar-track" id="ps-scrollbar-track">
+              <div class="ps-scrollbar-thumb" id="ps-scrollbar-thumb"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Radar view -->
+        <div class="ps-radar-view" id="ps-radar-view" style="display:none">
+          <div class="ps-compare-bar" id="ps-compare-bar">
+            <div class="ps-compare-chips" id="ps-compare-chips"></div>
+            <select class="ps-compare-select" id="ps-compare-select" title="Add comparison team">
+              <option value="">+ Add team…</option>
+            </select>
+          </div>
+          <div class="ps-radar-svg-wrap" id="ps-radar-svg-wrap">
+            <svg id="ps-radar-svg"></svg>
+          </div>
+          <div class="ps-footnote" id="ps-radar-footnote"></div>
+        </div>
+      </div>
+
+    </div><!-- /.bottom-section -->
+
+  </div><!-- /.page -->
+
+  <script>
+  /* ══════════════════════════════════════════════════════════════
+     HextechFrame
+  ══════════════════════════════════════════════════════════════ */
+  class HextechFrame {
+    constructor(el, opts = {}) {
+      this.el = el;
+      this.o = Object.assign({
+        stroke:'#d4a964', topStroke:null, bottomStroke:null, leftStroke:null, rightStroke:null,
+        cs:14, ci:4, ds:4, midDiamonds:false, sideDiamonds:false,
+        strokeWeight:1, innerBorder:false, ii:3,
+      }, opts);
+      this._svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+      Object.assign(this._svg.style, { position:'absolute', top:'0', left:'0', width:'100%', height:'100%', pointerEvents:'none', overflow:'visible', zIndex:'0' });
+      el.appendChild(this._svg);
+      this._ro = new ResizeObserver(() => this._draw());
+      this._ro.observe(el);
+      this._draw();
+    }
+    _draw() {
+      const W = this.el.offsetWidth, H = this.el.offsetHeight;
+      if (!W || !H) return;
+      const svg = this._svg;
+      svg.innerHTML = '';
+      svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+      svg.setAttribute('width', W); svg.setAttribute('height', H);
+      const { stroke, cs, ci, ds, midDiamonds, sideDiamonds, strokeWeight, innerBorder, ii } = this.o;
+      const ts=this.o.topStroke||stroke, bs=this.o.bottomStroke||stroke, ls=this.o.leftStroke||stroke, rs=this.o.rightStroke||stroke;
+      const o=0.5, sw=strokeWeight;
+      const L=(d,color,w=sw)=>{const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);p.setAttribute('stroke',color);p.setAttribute('stroke-width',String(w));p.setAttribute('fill','none');svg.appendChild(p);};
+      const D=(cx,cy,sz,color)=>{const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',`M${cx} ${cy-sz}L${cx+sz} ${cy}L${cx} ${cy+sz}L${cx-sz} ${cy}Z`);p.setAttribute('fill',color);p.setAttribute('stroke','none');svg.appendChild(p);};
+      if(midDiamonds){L(`M ${o} ${o} L ${W/2-ds-2} ${o}`,ts);L(`M ${W/2+ds+2} ${o} L ${W-o} ${o}`,ts);D(W/2,o,ds,ts);}else L(`M ${o} ${o} L ${W-o} ${o}`,ts);
+      if(midDiamonds){L(`M ${o} ${H-o} L ${W/2-ds-2} ${H-o}`,bs);L(`M ${W/2+ds+2} ${H-o} L ${W-o} ${H-o}`,bs);D(W/2,H-o,ds,bs);}else L(`M ${o} ${H-o} L ${W-o} ${H-o}`,bs);
+      if(sideDiamonds){L(`M ${o} ${o} L ${o} ${H/2-ds-2}`,ls);L(`M ${o} ${H/2+ds+2} L ${o} ${H-o}`,ls);D(o,H/2,ds,ls);}else L(`M ${o} ${o} L ${o} ${H-o}`,ls);
+      if(sideDiamonds){L(`M ${W-o} ${o} L ${W-o} ${H/2-ds-2}`,rs);L(`M ${W-o} ${H/2+ds+2} L ${W-o} ${H-o}`,rs);D(W-o,H/2,ds,rs);}else L(`M ${W-o} ${o} L ${W-o} ${H-o}`,rs);
+      L(`M ${ci+cs} ${ci} L ${ci} ${ci} L ${ci} ${ci+cs}`,stroke);
+      L(`M ${W-ci-cs} ${ci} L ${W-ci} ${ci} L ${W-ci} ${ci+cs}`,stroke);
+      L(`M ${ci} ${H-ci-cs} L ${ci} ${H-ci} L ${ci+cs} ${H-ci}`,stroke);
+      L(`M ${W-ci} ${H-ci-cs} L ${W-ci} ${H-ci} L ${W-ci-cs} ${H-ci}`,stroke);
+      if(innerBorder){const ib=ii+o;L(`M ${ib+ci} ${ib} L ${W-ib-ci} ${ib}`,ts,1);L(`M ${ib+ci} ${H-ib} L ${W-ib-ci} ${H-ib}`,bs,1);L(`M ${ib} ${ib+ci} L ${ib} ${H-ib-ci}`,ls,1);L(`M ${W-ib} ${ib+ci} L ${W-ib} ${H-ib-ci}`,rs,1);}
+    }
+
+    /* Line-trace entrance — stroke-dasharray animation per motion.md */
+    animateEntrance(delay = 0, dur = 500) {
+      this._svg.querySelectorAll('path[fill="none"]').forEach((path, i) => {
+        const len = path.getTotalLength();
+        if (!len) return;
+        d3.select(path)
+          .attr('stroke-dasharray', len)
+          .attr('stroke-dashoffset', len)
+          .transition()
+          .delay(delay + i * 18)
+          .duration(dur)
+          .ease(d3.easeCubicOut)
+          .attr('stroke-dashoffset', 0);
+      });
+    }
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     MOTION SYSTEM — tokens + utilities (motion.md)
+  ══════════════════════════════════════════════════════════════ */
+  const motion = {
+    instant: 80, fast: 180, medium: 450, slow: 900, page: 1200,
+    easePrimary:   d3.easeCubicOut,
+    easeSecondary: d3.easeSinInOut,
+  };
+
+  function fadeIn(el, delay = 0, dur = motion.medium) {
+    d3.select(el).style('opacity', 0)
+      .transition().delay(delay).duration(dur).ease(motion.easePrimary)
+      .style('opacity', 1);
+  }
+
+  function slideUp(el, delay = 0, dur = motion.medium, dy = 8) {
+    d3.select(el).style('opacity', 0).style('transform', `translateY(${dy}px)`)
+      .transition().delay(delay).duration(dur).ease(motion.easePrimary)
+      .style('opacity', 1).style('transform', 'translateY(0px)');
+  }
+
+  function activateDivider(el, delay, onExpand) {
+    setTimeout(() => {
+      el.classList.add('div-active');
+      if (onExpand) setTimeout(onExpand, 400);
+    }, delay);
+  }
+
+  /* Text scramble — resolves chars left-to-right from random to final value */
+  function scrambleText(el, target, dur = 480) {
+    const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ·—•';
+    const steps = Math.ceil(dur / 28);
+    let frame = 0;
+    if (el._sid) { clearInterval(el._sid); el._sid = null; }
+    el._sid = setInterval(() => {
+      frame++;
+      const settled = Math.floor(frame / steps * target.length);
+      el.textContent = Array.from({length: target.length}, (_, i) =>
+        i < settled ? target[i] : CHARS[Math.floor(Math.random() * CHARS.length)]
+      ).join('');
+      if (frame >= steps) { clearInterval(el._sid); el._sid = null; el.textContent = target; }
+    }, 28);
+  }
+
+  /* Animation flags + FLIP utility for refreshPickBan() */
+  let _pbAnimateLines   = false;
+  let _pbAnimateReorder = false;
+  let _flipOldTops      = {};
+
+  function withFlipReorder(fn) {
+    const sc = document.getElementById('pb-scroll');
+    if (sc) {
+      const st = sc.scrollTop;
+      _flipOldTops = {};
+      sc.querySelectorAll('.pb-row[data-champion]').forEach(r => {
+        _flipOldTops[r.dataset.champion] = r.offsetTop - st;
+      });
+    }
+    _pbAnimateReorder = true;
+    fn();
+    _pbAnimateReorder = false;
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     CONSTANTS
+  ══════════════════════════════════════════════════════════════ */
+  const REGION_COLORS = { 'LCK':'#5dade2','LPL':'#c0392b','LEC':'#8e44ad','LTA N':'#e67e22','LCP':'#27ae60' };
+
+  // Fallback colors when a region color can't be used (two teams from same region)
+  const COMP_FALLBACKS = ['#e84393', '#d4a964']; // pink, gold
+
+  // Precomputed win rates and game counts for all teams
+  // championTeamUsage counts each game 5× (once per role) — divide by 5 for real games
+  const { TEAM_WIN_RATES, TEAM_GAME_COUNTS } = (() => {
+    const acc = {};
+    (window.D3_DATA.championTeamUsage || []).forEach(r => {
+      if (!acc[r.teamname]) acc[r.teamname] = { w: 0, g: 0 };
+      acc[r.teamname].w += r.wins;
+      acc[r.teamname].g += r.games;
+    });
+    const wr = {}, gc = {};
+    Object.entries(acc).forEach(([t, v]) => {
+      wr[t] = v.g > 0 ? v.w / v.g : 0;
+      gc[t] = Math.round(v.g / 5);
+    });
+    return { TEAM_WIN_RATES: wr, TEAM_GAME_COUNTS: gc };
+  })();
+
+  const LEAGUE_ORDER_CONST = ['LCK', 'LPL', 'LEC', 'LTA N', 'LCP'];
+
+  // Each team mapped to exactly one league to prevent duplicates across optgroups
+  function buildTeamsByLeague() {
+    const teamLeague = {};
+    ALL_PROFILES.forEach(p => {
+      if (!teamLeague[p.teamname]) teamLeague[p.teamname] = p.league;
+    });
+    const by = {};
+    Object.entries(teamLeague).forEach(([team, league]) => {
+      if (!by[league]) by[league] = [];
+      by[league].push(team);
+    });
+    return by;
+  }
+
+  const POS_ORDER = ['top','jng','mid','bot','sup'];
+  const POS_LABEL = { top:'Top', jng:'Jng', mid:'Mid', bot:'ADC', sup:'Sup' };
+  const CHAMP_ICON_MAP = {
+    'Aurelion Sol':'AurelionSol','Dr. Mundo':'DrMundo','Jarvan IV':'JarvanIV',
+    'Lee Sin':'LeeSin','Miss Fortune':'MissFortune','Renata Glasc':'Renata',
+    'Tahm Kench':'TahmKench','Twisted Fate':'TwistedFate','Xin Zhao':'XinZhao',
+  };
+  function champIconPath(n){ return `assets/champion_icons/${CHAMP_ICON_MAP[n]||n}.png`; }
+
+  /* ══════════════════════════════════════════════════════════════
+     PATCH / PRESENCE CONSTANTS (mirrors overview.html)
+  ══════════════════════════════════════════════════════════════ */
+  const SPLIT_PATCHES = {
+    split1: new Set(['15.06','15.07','15.08','15.09','15.10','15.11']),
+    split2: new Set(['15.13','15.14','15.15','15.16','15.17']),
+  };
+  const ALL_DATA_PATCHES = [...new Set(window.D3_DATA.presence.map(r => r.patch))]
+    .filter(p => +p.split('.')[1] <= 17)
+    .sort((a,b) => { const[ma,pa]=a.split('.').map(Number),[mb,pb]=b.split('.').map(Number); return ma!==mb?ma-mb:pa-pb; });
+
+  const PATCH_COVERAGE = {
+    '15.01':{LCK:49,LCP:19,LEC:15,LPL:43,'LTA N':0},  '15.02':{LCK:25,LCP:16,LEC:30,LPL:45,'LTA N':21},
+    '15.03':{LCK:35,LCP:54,LEC:39,LPL:0, 'LTA N':5},   '15.04':{LCK:0, LCP:0, LEC:0, LPL:42,'LTA N':0},
+    '15.05':{LCK:0, LCP:0, LEC:0, LPL:0, 'LTA N':0},   '15.06':{LCK:24,LCP:0, LEC:17,LPL:60,'LTA N':0},
+    '15.07':{LCK:50,LCP:0, LEC:31,LPL:82,'LTA N':16},  '15.08':{LCK:47,LCP:19,LEC:31,LPL:76,'LTA N':21},
+    '15.09':{LCK:48,LCP:19,LEC:27,LPL:101,'LTA N':19}, '15.10':{LCK:53,LCP:58,LEC:33,LPL:15,'LTA N':15},
+    '15.11':{LCK:18,LCP:0, LEC:0, LPL:56,'LTA N':24},  '15.12':{LCK:0, LCP:0, LEC:0, LPL:0, 'LTA N':0},
+    '15.13':{LCK:0, LCP:0, LEC:0, LPL:0, 'LTA N':0},   '15.14':{LCK:46,LCP:10,LEC:0, LPL:83,'LTA N':8},
+    '15.15':{LCK:48,LCP:19,LEC:24,LPL:81,'LTA N':20},  '15.16':{LCK:51,LCP:28,LEC:23,LPL:63,'LTA N':16},
+    '15.17':{LCK:61,LCP:31,LEC:27,LPL:58,'LTA N':24},
+  };
+  const SKIP_PATCHES = new Set(
+    Object.entries(PATCH_COVERAGE)
+      .filter(([,c]) => ['LCK','LCP','LEC','LPL','LTA N'].filter(r=>(c[r]||0)===0).length >= 3)
+      .map(([p]) => p)
+  );
+  function normPatchKey(p){ return p.replace(/^(\d+)\.0(\d)$/,'$1.$2'); }
+  const LATE_RELEASE = { 'Yunara':'15.14' };
+  function champAvailableInPatch(ch, p){ const s=LATE_RELEASE[ch]; return !s||p>=s; }
+
+  // Presence index for team's league only: PRESENCE_IDX[patch][champion]
+  /* ══════════════════════════════════════════════════════════════
+     GLOBAL DATA — static, never changes between team switches
+  ══════════════════════════════════════════════════════════════ */
+  const ALL_PROFILES = window.D3_DATA.playerProfiles;
+
+  /* ══════════════════════════════════════════════════════════════
+     TEAM STATE — all recomputed by loadTeamData() on each switch
+  ══════════════════════════════════════════════════════════════ */
+  let TEAM_NAME      = decodeURIComponent(new URLSearchParams(window.location.search).get('team') || '');
+  let TEAM_PLAYERS   = [];
+  let TEAM_LEAGUE    = '';
+  let REGION_PLAYERS = [];
+  let TEAM_CHAMP_MAP   = {};
+  let TEAM_CHAMP_USAGE = [];
+  let TEAM_TOTAL_GAMES = 0;
+  let TEAM_WINS        = 0;
+  let TEAM_WIN_RATE    = 0;
+  let PRESENCE_IDX     = {};
+  let PATCH_GAMES_RPK  = {};
+  let METRICS_IDX      = {};
+  let TEAM_STATS_IDX   = {};
+  let TEAM_CHAMP_SET   = new Set();
+  let TEAM_CHAMP_NAMES = [];
+  let pbFuse               = null;
+  let OPP_BAN_IDX          = {};
+  let PLAYER_CHAMP_IDX     = {};
+  let LEAGUE_TEAMS         = new Set();
+  let REGION_CHAMP_MAP     = {};
+  let TEAM_PICK_IDX         = {};
+  let PLAYER_PICK_IDX_PATCH = {};
+  let AGG_OPP_BAN_IDX       = {};
+  let OPP_THREAT_IDX        = {};
+
+  function loadTeamData(name) {
+    TEAM_NAME      = name;
+    TEAM_PLAYERS   = ALL_PROFILES.filter(p => p.teamname === TEAM_NAME);
+    TEAM_LEAGUE    = TEAM_PLAYERS.length > 0 ? TEAM_PLAYERS[0].league : '';
+    REGION_PLAYERS = ALL_PROFILES.filter(p => p.league === TEAM_LEAGUE);
+
+    TEAM_CHAMP_MAP = {};
+    window.D3_DATA.championTeamUsage
+      .filter(r => r.teamname === TEAM_NAME)
+      .forEach(r => {
+        if (!TEAM_CHAMP_MAP[r.champion]) TEAM_CHAMP_MAP[r.champion] = { games: 0, wins: 0 };
+        TEAM_CHAMP_MAP[r.champion].games += r.games;
+        TEAM_CHAMP_MAP[r.champion].wins  += r.wins;
+      });
+
+    TEAM_CHAMP_USAGE = Object.entries(TEAM_CHAMP_MAP)
+      .map(([champion, v]) => ({ champion, games: v.games, wins: v.wins }))
+      .sort((a, b) => b.games - a.games);
+
+    TEAM_TOTAL_GAMES = Math.round(TEAM_CHAMP_USAGE.reduce((s,r) => s+r.games, 0) / 5);
+    TEAM_WINS        = Math.round(TEAM_CHAMP_USAGE.reduce((s,r) => s+r.wins,  0) / 5);
+    TEAM_WIN_RATE    = TEAM_TOTAL_GAMES > 0 ? TEAM_WINS / TEAM_TOTAL_GAMES * 100 : 0;
+
+    PRESENCE_IDX = {};
+    PATCH_GAMES_RPK = {};
+    window.D3_DATA.presence.forEach(r => {
+      if (r.league !== TEAM_LEAGUE) return;
+      if (!PRESENCE_IDX[r.patch]) PRESENCE_IDX[r.patch] = {};
+      PRESENCE_IDX[r.patch][r.champion] = { rate: r.pick_rate_pct, games: r.games, ban_count: r.ban_count || 0 };
+      if (!PATCH_GAMES_RPK[r.patch]) PATCH_GAMES_RPK[r.patch] = r.patch_games;
+    });
+
+    const _lgAcc = {};
+    (window.D3_DATA.teamStats || []).forEach(r => {
+      if (!_lgAcc[r.league]) _lgAcc[r.league] = {};
+      if (!_lgAcc[r.league][r.patch]) _lgAcc[r.league][r.patch] = { n:0, sm:0, sc:0, sd:0, sb:0, sh:0, sg:0, sa:0 };
+      const m = _lgAcc[r.league][r.patch];
+      m.n++; m.sm += r.avg_minutes; m.sc += r.avg_ckpm;
+      m.sd += r.avg_dragons; m.sb += r.avg_barons;
+      m.sh += r.avg_heralds; m.sg += r.avg_void_grubs;
+      m.sa += (r.avg_atakhans || 0);
+    });
+    METRICS_IDX = {};
+    Object.entries(_lgAcc).forEach(([lg, patches]) => {
+      METRICS_IDX[lg] = {};
+      Object.entries(patches).forEach(([p, m]) => {
+        METRICS_IDX[lg][p] = {
+          avg_minutes:    m.n ? m.sm / m.n : null,
+          avg_ckpm:       m.n ? m.sc / m.n : null,
+          avg_dragons:    m.n ? m.sd / m.n : null,
+          avg_barons:     m.n ? m.sb / m.n : null,
+          avg_heralds:    m.n ? m.sh / m.n : null,
+          avg_void_grubs: m.n ? m.sg / m.n : null,
+          avg_atakhans:   m.n ? m.sa / m.n : null,
+        };
+      });
+    });
+
+    TEAM_STATS_IDX = {};
+    (window.D3_DATA.teamStats || []).forEach(r => {
+      if (r.teamname !== TEAM_NAME) return;
+      TEAM_STATS_IDX[r.patch] = r;
+    });
+
+    TEAM_CHAMP_SET   = new Set(TEAM_CHAMP_USAGE.map(r => r.champion));
+    TEAM_CHAMP_NAMES = TEAM_CHAMP_USAGE.map(r => r.champion);
+    pbFuse = new Fuse(TEAM_CHAMP_NAMES.map(c => ({name:c})), { keys:['name'], threshold:0.35 });
+
+    OPP_BAN_IDX = {};
+    (window.D3_DATA.championTeamBans || [])
+      .filter(r => r.teamname === TEAM_NAME)
+      .forEach(r => {
+        if (!OPP_BAN_IDX[r.patch]) OPP_BAN_IDX[r.patch] = {};
+        OPP_BAN_IDX[r.patch][r.champion] = r.ban_rate_pct || 0;
+      });
+
+    PLAYER_CHAMP_IDX = {};
+    (window.D3_DATA.playerChampionPools || [])
+      .filter(r => r.teamname === TEAM_NAME)
+      .forEach(r => {
+        if (!PLAYER_CHAMP_IDX[r.playername]) PLAYER_CHAMP_IDX[r.playername] = new Set();
+        PLAYER_CHAMP_IDX[r.playername].add(r.champion);
+      });
+
+    LEAGUE_TEAMS = new Set(ALL_PROFILES.filter(p => p.league === TEAM_LEAGUE).map(p => p.teamname));
+    REGION_CHAMP_MAP = {};
+    window.D3_DATA.championTeamUsage
+      .filter(r => LEAGUE_TEAMS.has(r.teamname))
+      .forEach(r => {
+        if (!REGION_CHAMP_MAP[r.champion]) REGION_CHAMP_MAP[r.champion] = { games: 0, wins: 0 };
+        REGION_CHAMP_MAP[r.champion].games += r.games;
+        REGION_CHAMP_MAP[r.champion].wins  += r.wins;
+      });
+
+    // Per-patch team picks: TEAM_PICK_IDX[patch][champion] = { games, wins }
+    // Aggregates across all positions — a champion played by multiple roles in the same patch
+    // would otherwise be overwritten if we just assigned =.
+    TEAM_PICK_IDX = {};
+    window.D3_DATA.championTeamUsage
+      .filter(r => r.teamname === TEAM_NAME)
+      .forEach(r => {
+        if (!TEAM_PICK_IDX[r.patch]) TEAM_PICK_IDX[r.patch] = {};
+        if (!TEAM_PICK_IDX[r.patch][r.champion]) TEAM_PICK_IDX[r.patch][r.champion] = { games: 0, wins: 0 };
+        TEAM_PICK_IDX[r.patch][r.champion].games += r.games;
+        TEAM_PICK_IDX[r.patch][r.champion].wins  += r.wins;
+      });
+
+    // Per-patch per-player picks: PLAYER_PICK_IDX_PATCH[playername][patch][champion] = { games, wins }
+    PLAYER_PICK_IDX_PATCH = {};
+    (window.D3_DATA.playerChampionPools || [])
+      .filter(r => r.teamname === TEAM_NAME)
+      .forEach(r => {
+        if (!PLAYER_PICK_IDX_PATCH[r.playername]) PLAYER_PICK_IDX_PATCH[r.playername] = {};
+        if (!PLAYER_PICK_IDX_PATCH[r.playername][r.patch]) PLAYER_PICK_IDX_PATCH[r.playername][r.patch] = {};
+        if (!PLAYER_PICK_IDX_PATCH[r.playername][r.patch][r.champion])
+          PLAYER_PICK_IDX_PATCH[r.playername][r.patch][r.champion] = { games: 0, wins: 0 };
+        PLAYER_PICK_IDX_PATCH[r.playername][r.patch][r.champion].games += r.games;
+        PLAYER_PICK_IDX_PATCH[r.playername][r.patch][r.champion].wins  += r.wins;
+      });
+
+    // Aggregate opponent bans (kept for fallback): AGG_OPP_BAN_IDX[champion] = rate%
+    AGG_OPP_BAN_IDX = {};
+    (window.D3_DATA.oppBansAgainstTeam || [])
+      .filter(r => r.teamname === TEAM_NAME)
+      .forEach(r => {
+        if (!AGG_OPP_BAN_IDX[r.champion]) AGG_OPP_BAN_IDX[r.champion] = { bc: 0, g: 0 };
+        AGG_OPP_BAN_IDX[r.champion].bc += r.opp_ban_count;
+        AGG_OPP_BAN_IDX[r.champion].g  += r.team_games;
+      });
+    Object.keys(AGG_OPP_BAN_IDX).forEach(c => {
+      const v = AGG_OPP_BAN_IDX[c];
+      AGG_OPP_BAN_IDX[c] = v.g > 0 ? v.bc / v.g * 100 : 0;
+    });
+
+    // Per-patch opponent bans: OPP_THREAT_IDX[patch][champion] = opp_ban_rate_pct
+    // oppBansAgainstTeam has no patch field; reconstruct by matching each entry to patches
+    // chronologically within the same team_games group (data is generated in patch order).
+    OPP_THREAT_IDX = {};
+    {
+      const _sortedPatches = Object.keys(TEAM_STATS_IDX).sort((a, b) => {
+        const [ma, pa] = a.split('.').map(Number), [mb, pb] = b.split('.').map(Number);
+        return ma !== mb ? ma - mb : pa - pb;
+      });
+      const _byChamp = {};
+      (window.D3_DATA.oppBansAgainstTeam || [])
+        .filter(r => r.teamname === TEAM_NAME)
+        .forEach(r => {
+          if (!_byChamp[r.champion]) _byChamp[r.champion] = [];
+          _byChamp[r.champion].push(r);
+        });
+      Object.entries(_byChamp).forEach(([champ, entries]) => {
+        const _cursor = {};
+        entries.forEach(entry => {
+          const g = entry.team_games;
+          if (!_cursor[g]) {
+            _cursor[g] = {
+              patches: _sortedPatches.filter(p => (TEAM_STATS_IDX[p]?.games || 0) === g),
+              idx: 0,
+            };
+          }
+          const cur = _cursor[g];
+          if (cur.idx < cur.patches.length) {
+            const patch = cur.patches[cur.idx++];
+            if (!OPP_THREAT_IDX[patch]) OPP_THREAT_IDX[patch] = {};
+            OPP_THREAT_IDX[patch][champ] = entry.opp_ban_rate_pct;
+          }
+        });
+      });
+    }
+  }
+
+  // Populate initial team from URL param
+  loadTeamData(TEAM_NAME);
+
+  /* ══════════════════════════════════════════════════════════════
+     GLOBAL ROLE AVERAGES (for delta bars)
+  ══════════════════════════════════════════════════════════════ */
+  const GLOBAL_ROLE_AVG = {};
+  POS_ORDER.forEach(pos => {
+    const ps = ALL_PROFILES.filter(p => p.position === pos);
+    GLOBAL_ROLE_AVG[pos] = ps.length ? {
+      dmg:  ps.reduce((s,p) => s+p.avg_damageshare, 0) / ps.length,
+      gold: ps.reduce((s,p) => s+p.avg_goldshare,   0) / ps.length,
+    } : { dmg:0, gold:0 };
+  });
+
+  /* ══════════════════════════════════════════════════════════════
+     PLAYER METRICS
+  ══════════════════════════════════════════════════════════════ */
+  function computePlayerMetrics(p) {
+    const kp  = p.avg_teamkills > 0 ? (p.avg_kills + p.avg_assists) / p.avg_teamkills : null;
+    const rr  = p.avg_deaths > 0 ? p.avg_damageshare / p.avg_deaths : null;
+    const cs  = (p.avg_monsterkills+p.avg_minionkills)>0 ? p.avg_monsterkills/(p.avg_monsterkills+p.avg_minionkills) : null;
+    const apg = (p.avg_kills+p.avg_assists)>0 ? p.avg_assists/(p.avg_kills+p.avg_assists) : null;
+    return {
+      kill_participation: kp,
+      damage_share:       p.avg_damageshare,
+      vspm:               p.avg_vspm,
+      gold_diff:          p.avg_winner_golddiffat15,
+      first_blood:        p.firstbloodkill_rate,
+      dpm:                p.avg_dpm,
+      risk_reward:        rr,
+      damage_mitigated:   p.avg_damagemitigatedperminute,
+      cs_share:           cs,
+      assists_per_game:   apg,
+      control_wards:      p.avg_controlwardsbought,
+    };
+  }
+
+  /* Radar axes per role — desc and calc shown on label hover */
+  const _D = {
+    kill_participation: { desc: 'Share of team kills a player was involved in. Higher values reflect more active combat participation.', calc: '(kills + assists) / teamkills' },
+    damage_share:       { desc: 'Percentage of team damage dealt by this role. Reflects how much of the damage burden falls on each position.', calc: 'mean(damageshare × 100)' },
+    vspm:               { desc: 'Vision score per minute. Measures ward coverage and vision control contribution across the game.', calc: 'mean(vspm)' },
+    gold_diff:          { desc: 'Gold lead at 15 minutes for winning players only. Shows how large an advantage winning players in this role tend to build.', calc: 'mean(golddiffat15) where result = win' },
+    first_blood:        { desc: 'Percentage of games where this player secured the first kill. Reflects early skirmish priority and lane aggression.', calc: 'mean(firstbloodkill) × 100' },
+    dpm:                { desc: 'Damage dealt to champions per minute. Raw output rate regardless of team share.', calc: 'mean(dpm)' },
+    risk_reward:        { desc: 'Damage share relative to deaths taken. Higher values mean a player deals a large share of damage without dying frequently.', calc: 'mean(damageshare / deaths)' },
+    damage_mitigated:   { desc: 'Damage absorbed per minute. Reflects how much the top laner is tanking for their team or surviving sustained fights.', calc: 'mean(damagemitigatedperminute)' },
+    cs_share:           { desc: 'Share of total CS from jungle camps. High values mean the jungler is farming-focused. Low values suggest more skirmishing or camp trading.', calc: 'monsterkills / (monsterkills + minionkills)' },
+    assists_per_game_j: { desc: 'Share of combat involvement that comes from assists rather than kills. High values reflect a utility or setup-oriented jungler.', calc: 'assists / (kills + assists)' },
+    control_wards:      { desc: 'Average control wards purchased per game. Direct measure of vision investment and map control priority.', calc: 'mean(controlwardsbought)' },
+    assists_per_game_s: { desc: 'Share of combat involvement that comes from assists. High values reflect a support enabling kills rather than taking them.', calc: 'assists / (kills + assists)' },
+  };
+  function _ax(key, label, higher, dKey) {
+    const d = _D[dKey || key] || {};
+    return { key, label, higher, desc: d.desc || '', calc: d.calc || '' };
+  }
+
+  const RADAR_AXES = {
+    top: [
+      _ax('kill_participation','Kill Participation',  1),
+      _ax('damage_share',      'Damage Share',   1),
+      _ax('vspm',              'Vision',      1),
+      _ax('gold_diff',         'Gold Lead',   1),
+      _ax('first_blood',       'First Blood', 1),
+      _ax('dpm',               'Damage Per Min',         1),
+      _ax('risk_reward',       'Risk/Reward', 1),
+      _ax('damage_mitigated',  'Damage Mitigated',  1),
+    ],
+    jng: [
+      _ax('kill_participation','Kill Participation',  1),
+      _ax('damage_share',      'Damage Share',   1),
+      _ax('vspm',              'Vision',      1),
+      _ax('gold_diff',         'Gold Lead',   1),
+      _ax('first_blood',       'First Blood', 1),
+      _ax('dpm',               'Damage Per Min',         1),
+      _ax('cs_share',          'CS Share',    1),
+      _ax('assists_per_game',  'Assist Rate', 1, 'assists_per_game_j'),
+    ],
+    mid: [
+      _ax('kill_participation','Kill Participation',  1),
+      _ax('damage_share',      'Damage Share',   1),
+      _ax('vspm',              'Vision',      1),
+      _ax('gold_diff',         'Gold Lead',   1),
+      _ax('first_blood',       'First Blood', 1),
+      _ax('dpm',               'Damage Per Min',         1),
+      _ax('risk_reward',       'Risk/Reward', 1),
+    ],
+    bot: [
+      _ax('kill_participation','Kill Participation',  1),
+      _ax('damage_share',      'Damage Share',   1),
+      _ax('vspm',              'Vision',      1),
+      _ax('gold_diff',         'Gold Lead',   1),
+      _ax('first_blood',       'First Blood', 1),
+      _ax('dpm',               'Damage Per Min',         1),
+      _ax('risk_reward',       'Risk/Reward', 1),
+    ],
+    sup: [
+      _ax('kill_participation','Kill Participation',  1),
+      _ax('damage_share',      'Damage Share',   0),
+      _ax('vspm',              'Vision',      1),
+      _ax('gold_diff',         'Gold Lead',   1),
+      _ax('first_blood',       'First Blood', 1),
+      _ax('risk_reward',       'Risk/Reward', 1),
+      _ax('control_wards',     'Control Wards',  1),
+      _ax('assists_per_game',  'Assist Rate', 1, 'assists_per_game_s'),
+    ],
+  };
+
+  /* Per-role min/max for radar normalisation — each metric scaled within its role globally */
+  const PLAYER_RANGES_BY_ROLE = {};
+  POS_ORDER.forEach(pos => {
+    const buckets = {};
+    ALL_PROFILES.filter(p => p.position === pos).forEach(p => {
+      const m = computePlayerMetrics(p);
+      Object.keys(m).forEach(k => {
+        if (m[k] != null && !isNaN(m[k])) { if (!buckets[k]) buckets[k]=[]; buckets[k].push(m[k]); }
+      });
+    });
+    PLAYER_RANGES_BY_ROLE[pos] = {};
+    Object.keys(buckets).forEach(k => {
+      PLAYER_RANGES_BY_ROLE[pos][k] = { mn: Math.min(...buckets[k]), mx: Math.max(...buckets[k]) };
+    });
+  });
+
+  /* ══════════════════════════════════════════════════════════════
+     TOOLTIP
+  ══════════════════════════════════════════════════════════════ */
+  let _tt = null;
+  function getTT() {
+    if (!_tt) { _tt=document.createElement('div'); _tt.className='tt'; _tt.style.display='none'; document.body.appendChild(_tt); }
+    return _tt;
+  }
+  function showTT(html, x, y) {
+    const tt=getTT(); tt.innerHTML=html; tt.style.display='block';
+    const tw=tt.offsetWidth, th=tt.offsetHeight;
+    let tx=x+12, ty=y-th/2;
+    if(tx+tw>window.innerWidth-8) tx=x-tw-12;
+    if(ty<8) ty=8;
+    if(ty+th>window.innerHeight-8) ty=window.innerHeight-th-8;
+    tt.style.left=tx+'px'; tt.style.top=ty+'px';
+  }
+  function hideTT() { getTT().style.display='none'; }
+
+  /* ══════════════════════════════════════════════════════════════
+     TEAM IDENTITY
+  ══════════════════════════════════════════════════════════════ */
+  function renderTeamIdentity(scramble = false) {
+    const displayName = TEAM_NAME || 'Unknown Team';
+    document.title = `Reading the Rift — ${displayName}`;
+    document.getElementById('page-team-title').textContent = 'Team Overview';
+
+    const rc = REGION_COLORS[TEAM_LEAGUE] || 'var(--gold-mid)';
+    const badge = document.getElementById('team-region-badge');
+    badge.textContent = TEAM_LEAGUE || '—';
+    badge.style.color = rc;
+    badge.style.borderColor = rc;
+
+    renderPlayers(scramble);
+    console.log(`[Team] ${displayName} (${TEAM_LEAGUE}) · ${TEAM_TOTAL_GAMES}g · ${TEAM_WIN_RATE.toFixed(1)}% WR`);
+  }
+
+  function renderPlayers(scramble = false) {
+    const wrap = document.getElementById('players-component');
+    const LANE_ICON = { top:'top', jng:'jungle', mid:'mid', bot:'adc', sup:'support' };
+
+    // Snapshot existing entry positions by playername for FLIP
+    const oldTops = {};
+    wrap.querySelectorAll('[data-pname]').forEach(el => {
+      oldTops[el.dataset.pname] = el.getBoundingClientRect().top;
+    });
+
+    wrap.innerHTML = '';
+
+    const roleMap = {};
+    TEAM_PLAYERS.forEach(p => {
+      if (!roleMap[p.position]) roleMap[p.position] = [];
+      roleMap[p.position].push(p);
+    });
+
+    POS_ORDER.forEach(pos => {
+      const players = (roleMap[pos] || []).sort((a,b) => b.games - a.games);
+      const mainPlayer = players[0] || null;
+      const slot = document.createElement('div');
+      slot.className = 'player-lane-slot';
+
+      if (!mainPlayer) {
+        const icon = document.createElement('img');
+        icon.className = 'player-lane-icon'; icon.src = `assets/lane_icons/${LANE_ICON[pos]}.svg`; icon.alt = pos;
+        slot.appendChild(icon);
+        const t = document.createElement('span');
+        t.className = 'player-name-tag'; t.style.color = 'var(--dark-lightest)'; t.textContent = '—';
+        slot.appendChild(t);
+      } else {
+        const grp = document.createElement('div');
+        const isActivePlayer = activeSelector !== 'team' && activeSelector.playername === mainPlayer.playername;
+        grp.className = 'player-group' + (isActivePlayer ? ' selected' : '');
+        grp.dataset.pname = mainPlayer.playername;
+        grp.title = `${mainPlayer.playername} · ${mainPlayer.games}g`;
+        grp.addEventListener('click', () => {
+          if (activeSelector !== 'team' && activeSelector.playername === mainPlayer.playername) selectTeam();
+          else selectPlayer(mainPlayer);
+        });
+
+        const icon = document.createElement('img');
+        icon.className = 'player-lane-icon'; icon.src = `assets/lane_icons/${LANE_ICON[pos]}.svg`; icon.alt = pos;
+        grp.appendChild(icon);
+
+        const nm = document.createElement('span');
+        nm.className = 'player-group-name'; nm.textContent = mainPlayer.playername;
+        grp.appendChild(nm);
+
+        const gc = document.createElement('span');
+        gc.className = 'player-game-count'; gc.textContent = `${mainPlayer.games}g`;
+        grp.appendChild(gc);
+
+        slot.appendChild(grp);
+
+        // Secondary players
+        players.slice(1).forEach(p => {
+          const sep = document.createElement('div'); sep.className = 'player-sep'; slot.appendChild(sep);
+          const row = document.createElement('div');
+          row.dataset.pname = p.playername;
+          row.style.cssText = 'display:flex;align-items:baseline;gap:4px;justify-content:center;max-width:100%';
+          const nm2 = document.createElement('span'); nm2.className = 'player-secondary';
+          nm2.textContent = p.playername;
+          const gc2 = document.createElement('span'); gc2.className = 'player-game-count';
+          gc2.textContent = `${p.games}g`;
+          row.appendChild(nm2); row.appendChild(gc2);
+          slot.appendChild(row);
+        });
+      }
+
+      wrap.appendChild(slot);
+    });
+
+    // FLIP: animate only entries whose screen position genuinely changed
+    if (Object.keys(oldTops).length) {
+      wrap.querySelectorAll('[data-pname]').forEach(el => {
+        const oldTop = oldTops[el.dataset.pname];
+        if (oldTop == null) return; // new entry — appears in place, no movement
+        const dy = oldTop - el.getBoundingClientRect().top;
+        if (Math.abs(dy) < 1) return;
+        el.style.transform = `translateY(${dy}px)`;
+        el.style.transition = 'none';
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          el.style.transition = 'transform 260ms cubic-bezier(0.25,0.46,0.45,0.94)';
+          el.style.transform  = 'translateY(0)';
+          setTimeout(() => { el.style.transform = ''; el.style.transition = ''; }, 280);
+        }));
+      });
+    }
+
+    // Scramble player names into place
+    if (scramble) {
+      wrap.querySelectorAll('.player-group-name, .player-secondary').forEach(el => {
+        scrambleText(el, el.textContent, 460);
+      });
+    }
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     SELECTOR STATE — 'team' or a player object
+     Drives pick/ban champion scope and radar role.
+  ══════════════════════════════════════════════════════════════ */
+  let activeSelector = 'team'; // default: whole-team view
+
+  function getActivePlayer() {
+    return activeSelector !== 'team' ? activeSelector : null;
+  }
+
+  function _applySelector() {
+    renderPlayers();
+    withFlipReorder(() => refreshPickBan());
+    if (psView === 'radar') { renderCompareBar(); refreshRadar(true); }
+  }
+
+  function selectTeam() {
+    activeSelector = 'team';
+    _applySelector();
+  }
+
+  function selectPlayer(p) {
+    activeSelector = p;
+    activeRole     = p.position;
+    _applySelector();
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     PICK/BAN  (same line-chart components as overview.html,
+     filtered to this team's champion pool + league data)
+  ══════════════════════════════════════════════════════════════ */
+  let pbSortMode = 'pick'; // 'pick' | 'ban'
+  let pbSplit    = 'all';  // 'all' | 'split1' | 'split2'
+  let pbQuery    = '';
+
+  function splitActivePatchSet() {
+    if (pbSplit === 'split1') return SPLIT_PATCHES.split1;
+    if (pbSplit === 'split2') return SPLIT_PATCHES.split2;
+    return new Set(ALL_DATA_PATCHES);
+  }
+
+  function getActivePatchItems() {
+    if (pbSplit === 'split1') return { items:[...SPLIT_PATCHES.split1], hasBoth:false };
+    if (pbSplit === 'split2') return { items:[...SPLIT_PATCHES.split2], hasBoth:false };
+    const items = [];
+    for (let i=0;i<ALL_DATA_PATCHES.length;i++) {
+      const prev=ALL_DATA_PATCHES[i-1], curr=ALL_DATA_PATCHES[i];
+      if (prev) { const pm=+prev.split('.')[1],cm=+curr.split('.')[1]; if(pm<=11&&cm>=14) items.push('__gap__'); }
+      items.push(curr);
+    }
+    return { items, hasBoth: items.includes('__gap__') };
+  }
+
+  function computeChampPickRates() {
+    // Team- or player-specific per-patch pick rate
+    const activePatchSet = splitActivePatchSet();
+    const rates = {};
+    const ap = getActivePlayer();
+    activePatchSet.forEach(patch => {
+      const teamGames = TEAM_STATS_IDX[patch]?.games || 0;
+      if (teamGames === 0) return;
+      if (ap) {
+        const playerPatchData = PLAYER_PICK_IDX_PATCH[ap.playername]?.[patch];
+        if (!playerPatchData) return;
+        Object.entries(playerPatchData).forEach(([champ, v]) => {
+          if (v.games <= 0) return;
+          if (!rates[champ]) rates[champ] = {};
+          rates[champ][patch] = v.games / teamGames * 100;
+        });
+      } else {
+        const patchPicks = TEAM_PICK_IDX[patch];
+        if (!patchPicks) return;
+        Object.entries(patchPicks).forEach(([champ, v]) => {
+          if (v.games <= 0) return;
+          if (!rates[champ]) rates[champ] = {};
+          rates[champ][patch] = v.games / teamGames * 100;
+        });
+      }
+    });
+    return rates;
+  }
+
+  function computeChampBanRates() {
+    // Per-patch opponent ban rate against this team (from oppBansAgainstTeam, patch-reconstructed)
+    const activePatchSet = splitActivePatchSet();
+    const rates = {};
+    activePatchSet.forEach(patch => {
+      const pp = OPP_THREAT_IDX[patch];
+      if (!pp) return;
+      Object.keys(pp).forEach(champ => {
+        if (!rates[champ]) rates[champ] = {};
+        rates[champ][patch] = pp[champ];
+      });
+    });
+    return rates;
+  }
+
+  function computeLeagueBanRates() {
+    // Per-patch team ban rate (team's own draft bans from championTeamBans)
+    const activePatchSet = splitActivePatchSet();
+    const rates = {};
+    activePatchSet.forEach(patch => {
+      const pp = OPP_BAN_IDX[patch];
+      if (!pp) return;
+      Object.keys(pp).forEach(champ => {
+        if (!rates[champ]) rates[champ] = {};
+        rates[champ][patch] = pp[champ];
+      });
+    });
+    return rates;
+  }
+
+  function champAvg(champ, ratesMap, patches) {
+    const vals = patches.map(p => ratesMap[champ]?.[p] ?? null).filter(r => r !== null);
+    return vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
+  }
+
+  // Number of patches where champion has data in ratesMap
+  function champPatchCount(champ, ratesMap, patches) {
+    return patches.filter(p => ratesMap[champ]?.[p] != null).length;
+  }
+
+  // Total pick games for a champion across active patches (from TEAM_PICK_IDX or player idx)
+  function champPickGames(champ, patches) {
+    const ap = getActivePlayer();
+    return patches.reduce((s, p) => {
+      const g = ap
+        ? (PLAYER_PICK_IDX_PATCH[ap.playername]?.[p]?.[champ]?.games || 0)
+        : (TEAM_PICK_IDX[p]?.[champ]?.games || 0);
+      return s + g;
+    }, 0);
+  }
+
+  // Approximate total ban/threat count from a per-patch rate index
+  function champBanCount(champ, patches, idx) {
+    return patches.reduce((s, p) => {
+      const rate = idx[p]?.[champ];
+      if (!rate) return s;
+      return s + Math.round(rate / 100 * (TEAM_STATS_IDX[p]?.games || 0));
+    }, 0);
+  }
+
+  function champSort(a, b, ratesMap, gamesOrCountFn) {
+    const ga = gamesOrCountFn(a), gb = gamesOrCountFn(b);
+    if (gb !== ga) return gb - ga;
+    const pa = champPatchCount(a, ratesMap, _sortPatches), pb = champPatchCount(b, ratesMap, _sortPatches);
+    return pb - pa;
+  }
+  let _sortPatches = [];
+
+  function refreshPickBan() {
+    const scroll = document.getElementById('pb-scroll');
+    if (!scroll) return;
+
+    const champRates    = computeChampPickRates();
+    const champBanRates = computeChampBanRates();
+    const leagueBanRates = computeLeagueBanRates();
+    const { items, hasBoth } = getActivePatchItems();
+    const patches = items.filter(x => x !== '__gap__');
+
+    // Champion list — filtered to team/player activity in active split patches only
+    const ap = getActivePlayer();
+    let champList;
+    if (ap) {
+      // Player view: only champions this player actually played in the active split
+      const playerPickedInSplit = new Set(
+        patches.flatMap(p => Object.keys(PLAYER_PICK_IDX_PATCH[ap.playername]?.[p] || {}))
+      );
+      champList = [...playerPickedInSplit];
+    } else {
+      // Team view: champions with any activity (pick, team ban, or opp ban) in active split
+      const teamActiveInSplit = new Set();
+      patches.forEach(p => {
+        Object.keys(TEAM_PICK_IDX[p] || {}).forEach(c => teamActiveInSplit.add(c));
+        Object.keys(OPP_BAN_IDX[p] || {}).forEach(c => teamActiveInSplit.add(c));
+        Object.keys(OPP_THREAT_IDX[p] || {}).forEach(c => teamActiveInSplit.add(c));
+      });
+      champList = [...TEAM_CHAMP_NAMES].filter(c => teamActiveInSplit.has(c));
+    }
+    if (pbQuery.trim()) {
+      const res = pbFuse.search(pbQuery).map(r => r.item.name);
+      champList = champList.filter(c => res.includes(c));
+    }
+    _sortPatches = patches;
+    champList.sort((a, b) => {
+      if (pbSortMode === 'ban')
+        return champSort(a, b, leagueBanRates, c => champBanCount(c, patches, OPP_BAN_IDX));
+      if (pbSortMode === 'threat')
+        return champSort(a, b, champBanRates, c => champBanCount(c, patches, OPP_THREAT_IDX));
+      return champSort(a, b, champRates, c => champPickGames(c, patches));
+    });
+
+    // Global y-max across visible champs (pick + league ban + opp ban)
+    let yMax = 0;
+    champList.forEach(ch => {
+      patches.forEach(p => {
+        const pick = champRates[ch]?.[p] ?? 0;
+        const lban = leagueBanRates[ch]?.[p] ?? 0;
+        const oban = champBanRates[ch]?.[p] ?? 0;
+        if (pick > yMax) yMax = pick;
+        if (lban > yMax) yMax = lban;
+        if (oban > yMax) yMax = oban;
+      });
+    });
+    yMax = Math.ceil(Math.max(yMax, 10) / 10) * 10;
+
+    // Measure chart column width
+    const chartWrapEl = scroll.querySelector('.pb-chart-wrap');
+    let chartW = chartWrapEl ? chartWrapEl.offsetWidth : 300;
+    if (chartW < 50) chartW = 300;
+
+    const MARGIN = { top:6, right:2, bottom:4, left:4 };
+    const cw = chartW - MARGIN.left - MARGIN.right;
+    const ch = 68 - MARGIN.top - MARGIN.bottom;
+    const xScaleFn = d3.scalePoint().domain(items).range([0, cw]).padding(0.4);
+    const yScaleFn = d3.scaleLinear().domain([0, yMax]).range([ch, 0]);
+
+    // FLIP: snapshot current row positions before clearing DOM
+    if (_pbAnimateReorder) {
+      const st = scroll.scrollTop;
+      _flipOldTops = {};
+      scroll.querySelectorAll('.pb-row[data-champion]').forEach(r => {
+        _flipOldTops[r.dataset.champion] = r.offsetTop - st;
+      });
+      // Ghost collapse: champions leaving the list close out mechanically before DOM is cleared
+      const newChampSet = new Set(champList);
+      scroll.querySelectorAll('.pb-row[data-champion]').forEach(r => {
+        if (!newChampSet.has(r.dataset.champion)) {
+          const rect = r.getBoundingClientRect();
+          const ghost = r.cloneNode(true);
+          Object.assign(ghost.style, {
+            position: 'fixed', left: rect.left + 'px', top: rect.top + 'px',
+            width: rect.width + 'px', height: '68px',
+            zIndex: '200', pointerEvents: 'none', margin: '0',
+            boxSizing: 'border-box',
+          });
+          ghost.classList.add('pb-ghost-collapse');
+          document.body.appendChild(ghost);
+          setTimeout(() => { ghost.parentNode && ghost.remove(); }, 260);
+        }
+      });
+    }
+
+    scroll.innerHTML = '';
+
+    champList.forEach((champion, _rowIdx) => {
+      const teamUsage = TEAM_CHAMP_MAP[champion];
+      const row = document.createElement('div');
+      row.className = 'pb-row';
+      row.dataset.champion = champion;
+
+      // Champion identity
+      const idDiv = document.createElement('div');
+      idDiv.className = 'pb-champ-id';
+      const img = document.createElement('img');
+      img.className = 'pb-champ-icon';
+      img.src = champIconPath(champion);
+      img.onerror = () => { img.style.opacity = '0.2'; };
+      const nm = document.createElement('span');
+      nm.className = 'pb-champ-name';
+      nm.textContent = champion;
+      idDiv.appendChild(img); idDiv.appendChild(nm);
+
+      // SVG line chart (same as overview)
+      const chartDiv = document.createElement('div');
+      chartDiv.className = 'pb-chart-wrap';
+
+      const svg = d3.select(chartDiv).append('svg')
+        .attr('width', chartW).attr('height', 68)
+        .attr('viewBox', `0 0 ${chartW} 68`)
+        .attr('preserveAspectRatio', 'none');
+      const g = svg.append('g').attr('transform', `translate(${MARGIN.left},${MARGIN.top})`);
+
+      // Gap shading
+      if (hasBoth) {
+        const gapX = xScaleFn('__gap__');
+        const halfStep = (cw/items.length)*0.4;
+        g.append('rect').attr('x',gapX-halfStep).attr('y',0).attr('width',halfStep*2).attr('height',ch).attr('fill','rgba(255,255,255,0.02)');
+        g.append('line').attr('x1',gapX).attr('x2',gapX).attr('y1',0).attr('y2',ch).attr('stroke','rgba(212,169,100,0.08)').attr('stroke-dasharray','3,2');
+      }
+
+      // Missing-patch shading (patches where this team had no games)
+      {
+        const pStep = xScaleFn.step(), halfEdge = pStep*0.5;
+        const missingPatches = patches.filter(p => !TEAM_STATS_IDX[p] || TEAM_STATS_IDX[p].games === 0);
+        if (missingPatches.length) {
+          const runs=[]; let run=[];
+          missingPatches.forEach(p => {
+            if(!run.length){run.push(p);}
+            else{const pi=items.indexOf(run[run.length-1]),ci=items.indexOf(p);const bet=items.slice(pi+1,ci);if(bet.some(x=>x==='__gap__'||(TEAM_STATS_IDX[x]&&TEAM_STATS_IDX[x].games>0))){runs.push(run);run=[p];}else run.push(p);}
+          });
+          if(run.length) runs.push(run);
+          runs.forEach(r=>{const x0=xScaleFn(r[0])-halfEdge/2,x1=xScaleFn(r[r.length-1])+halfEdge/2;g.append('rect').attr('x',x0).attr('y',0).attr('width',x1-x0).attr('height',ch).attr('fill','rgba(29,39,48,0.45)');});
+        }
+      }
+
+      // Vertical grid lines
+      patches.forEach(p => {
+        g.append('line').attr('x1',xScaleFn(p)).attr('x2',xScaleFn(p)).attr('y1',0).attr('y2',ch).attr('stroke','rgba(255,255,255,0.04)').attr('stroke-dasharray','2,3');
+      });
+
+      // Patch change markers
+      patches.forEach(p => {
+        const chKey = normPatchKey(p);
+        const change = window.PATCH_CHANGES?.[chKey]?.[champion];
+        if (!change) return;
+        const cx2 = xScaleFn(p);
+        const color = change.type==='buff'?'#27ae60':change.type==='nerf'?'#c0392b':'#e6b800';
+        g.append('line').attr('x1',cx2).attr('x2',cx2).attr('y1',0).attr('y2',ch).attr('stroke',color).attr('stroke-width',1).attr('stroke-dasharray','2,2').attr('opacity',0.4);
+        const iconText = change.type==='buff'?'▲':change.type==='nerf'?'▼':'◆';
+        g.append('text').attr('x',cx2).attr('y',6).attr('text-anchor','middle').attr('fill',color).attr('font-size',7).text(iconText);
+      });
+
+      // "not in game yet" check
+      const notInGame = LATE_RELEASE[champion] && patches.length>0 && patches.every(p=>!champAvailableInPatch(champion,p));
+
+      if (notInGame) {
+        g.append('text').attr('x',cw/2).attr('y',ch/2+3).attr('text-anchor','middle').attr('fill','rgba(108,108,100,0.45)').attr('font-size',9).attr('font-family','Spiegel').text('not in game yet');
+      } else {
+        // Pick rate line (hextech blue) — flat team pick rate, null where team didn't play
+        const lineData = items.map(p=>({patch:p, rate:(p==='__gap__'||!champAvailableInPatch(champion,p))?null:(champRates[champion]?.[p]??null)}));
+        const lineGen = d3.line().defined(d=>d.patch!=='__gap__'&&d.rate!==null).x(d=>xScaleFn(d.patch)).y(d=>yScaleFn(d.rate)).curve(d3.curveMonotoneX);
+        g.append('path').datum(lineData).attr('d',lineGen).attr('fill','none').attr('stroke','#009baf').attr('stroke-width',1.5);
+        lineData.filter(d=>d.patch!=='__gap__'&&d.rate!==null).forEach(d=>{
+          g.append('circle').attr('cx',xScaleFn(d.patch)).attr('cy',yScaleFn(d.rate)).attr('r',2.5).attr('fill','#009baf').attr('stroke','#04131a').attr('stroke-width',1);
+        });
+
+        // League ban rate line (gold mid #d4a964) — same color as overview.html ban line
+        const leagueBanLineData = items.map(p=>({patch:p, rate:(p==='__gap__'||!champAvailableInPatch(champion,p))?null:(leagueBanRates[champion]?.[p]??null)}));
+        const leagueBanLineGen = d3.line().defined(d=>d.patch!=='__gap__'&&d.rate!==null).x(d=>xScaleFn(d.patch)).y(d=>yScaleFn(d.rate)).curve(d3.curveMonotoneX);
+        g.append('path').datum(leagueBanLineData).attr('d',leagueBanLineGen).attr('fill','none').attr('stroke','#d4a964').attr('stroke-width',1.5);
+        leagueBanLineData.filter(d=>d.patch!=='__gap__'&&d.rate!==null).forEach(d=>{
+          g.append('circle').attr('cx',xScaleFn(d.patch)).attr('cy',yScaleFn(d.rate)).attr('r',2.5).attr('fill','#d4a964').attr('stroke','#04131a').attr('stroke-width',1);
+        });
+
+        // Opponent bans against team (gold light #cebf86) — threat line, dashed
+        const oppBanData = items.map(p=>({patch:p, rate:(p==='__gap__'||!champAvailableInPatch(champion,p))?null:(champBanRates[champion]?.[p]??null)}));
+        const oppBanGen = d3.line().defined(d=>d.patch!=='__gap__'&&d.rate!==null).x(d=>xScaleFn(d.patch)).y(d=>yScaleFn(d.rate)).curve(d3.curveMonotoneX);
+        g.append('path').datum(oppBanData).attr('d',oppBanGen).attr('fill','none').attr('stroke','rgba(255,255,255,0.7)').attr('stroke-width',1.5).attr('stroke-dasharray','3,2');
+        oppBanData.filter(d=>d.patch!=='__gap__'&&d.rate!==null).forEach(d=>{
+          g.append('circle').attr('cx',xScaleFn(d.patch)).attr('cy',yScaleFn(d.rate)).attr('r',2.5).attr('fill','rgba(255,255,255,0.75)').attr('stroke','#04131a').attr('stroke-width',1);
+        });
+
+        // Per-patch transparent overlay — combined tooltip on hover, drawn on top
+        const pStep = xScaleFn.step();
+        patches.forEach(p => {
+          if (!champAvailableInPatch(champion, p)) return;
+          const px      = xScaleFn(p);
+          const pickVal = champRates[champion]?.[p] ?? null;
+          const banVal  = leagueBanRates[champion]?.[p] ?? null;
+          const oppVal  = champBanRates[champion]?.[p] ?? null;
+          const chKey   = normPatchKey(p);
+          const change  = window.PATCH_CHANGES?.[chKey]?.[champion];
+          if (pickVal===null && banVal===null && oppVal===null && !change) return;
+          const pLabel  = p.replace(/^15\.0?/,'');
+          let tip = `<span style="color:rgba(212,169,100,0.55);font-size:11px;text-transform:uppercase;letter-spacing:0.1em">Patch ${pLabel}</span>`;
+          if (pickVal != null) tip += `\n<span style="color:#009baf">▪ Pick &nbsp;&nbsp;<strong>${pickVal.toFixed(1)}%</strong></span>`;
+          if (banVal  != null) tip += `\n<span style="color:#d4a964">▪ Ban &nbsp;&nbsp;&nbsp;<strong>${banVal.toFixed(1)}%</strong></span>`;
+          if (oppVal  != null) tip += `\n<span style="color:rgba(255,255,255,0.75)">▪ Opp ban <strong>${oppVal.toFixed(1)}%</strong></span>`;
+          if (change) {
+            const cc = change.type==='buff'?'#27ae60':change.type==='nerf'?'#c0392b':'#e6b800';
+            tip += `\n<span style="color:${cc}">▪ ${change.type.charAt(0).toUpperCase()+change.type.slice(1)}: ${change.changes.join(', ')}</span>`;
+          }
+          g.append('rect')
+            .attr('x', px - pStep/2).attr('y', 0)
+            .attr('width', pStep).attr('height', ch)
+            .attr('fill', 'none')
+            .style('pointer-events', 'all')
+            .style('cursor', 'crosshair')
+            .on('mouseover', evt => showTT(tip, evt.clientX, evt.clientY))
+            .on('mouseout', hideTT);
+        });
+      }
+
+      // WR column — team win rate with this champion
+      const wrDiv = document.createElement('div');
+      wrDiv.className = 'pb-wr';
+      const wrPct = teamUsage && teamUsage.games > 0 ? teamUsage.wins / teamUsage.games * 100 : null;
+      const wrColor = wrPct != null ? (wrPct >= 50 ? '#01ccb9' : 'rgba(192,57,43,0.85)') : 'var(--dark-lightest)';
+      const wrLbl = document.createElement('span'); wrLbl.className = 'pb-wr-lbl'; wrLbl.textContent = 'WR';
+      const wrVal = document.createElement('span'); wrVal.className = 'pb-wr-val'; wrVal.style.color = wrColor;
+      wrVal.textContent = wrPct != null ? wrPct.toFixed(0) + '%' : '—';
+      const wrGames = document.createElement('span'); wrGames.className = 'pb-wr-lbl';
+      wrGames.textContent = teamUsage && teamUsage.games > 0 ? `${teamUsage.games}g` : '';
+      wrDiv.appendChild(wrLbl); wrDiv.appendChild(wrVal); wrDiv.appendChild(wrGames);
+
+      // Region WR column — win rate across all teams in the same league
+      const rgnData = REGION_CHAMP_MAP[champion];
+      const rgnWrPct = rgnData && rgnData.games > 0 ? rgnData.wins / rgnData.games * 100 : null;
+      const rgnWrColor = rgnWrPct != null ? (rgnWrPct >= 50 ? '#01ccb9' : 'rgba(192,57,43,0.85)') : 'var(--dark-lightest)';
+      const rgnWrDiv = document.createElement('div');
+      rgnWrDiv.className = 'pb-rgn-wr';
+      const rgnLbl = document.createElement('span'); rgnLbl.className = 'pb-wr-lbl'; rgnLbl.textContent = 'RGN';
+      const rgnVal = document.createElement('span'); rgnVal.className = 'pb-wr-val'; rgnVal.style.color = rgnWrColor;
+      rgnVal.textContent = rgnWrPct != null ? rgnWrPct.toFixed(0) + '%' : '—';
+      const rgnGames = document.createElement('span'); rgnGames.className = 'pb-wr-lbl';
+      rgnGames.textContent = rgnData && rgnData.games > 0 ? `${rgnData.games}g` : '';
+      rgnWrDiv.appendChild(rgnLbl); rgnWrDiv.appendChild(rgnVal); rgnWrDiv.appendChild(rgnGames);
+
+      row.appendChild(idDiv);
+      row.appendChild(chartDiv);
+      row.appendChild(wrDiv);
+      row.appendChild(rgnWrDiv);
+
+      row.addEventListener('click', () => openChampPopup(champion, { rates: champRates[champion]||{}, banRates: leagueBanRates[champion]||{}, oppBanRates: champBanRates[champion]||{} }));
+      row.addEventListener('mouseover', () => row.style.zIndex='1');
+      row.addEventListener('mouseout',  () => row.style.zIndex='');
+      if (_pbAnimateLines) {
+        row.classList.add('pb-row-anim');
+        row.style.animationDelay = `${Math.min(_rowIdx, 20) * 22}ms`;
+      }
+      scroll.appendChild(row);
+    });
+
+    // X-axis
+    const xaxisSvg = document.getElementById('pb-xaxis-svg');
+    if (xaxisSvg) {
+      d3.select(xaxisSvg).selectAll('*').remove();
+      d3.select(xaxisSvg).attr('width',chartW).attr('height',26).attr('viewBox',`0 0 ${chartW} 26`);
+      const axisG = d3.select(xaxisSvg).append('g').attr('transform',`translate(${MARGIN.left},0)`);
+      if (pbSplit === 'all' && hasBoth) {
+        // All view: show split labels centered over each group instead of individual patches
+        const s1 = patches.filter(p => SPLIT_PATCHES.split1.has(p));
+        const s2 = patches.filter(p => SPLIT_PATCHES.split2.has(p));
+        if (s1.length) {
+          const cx = (xScaleFn(s1[0]) + xScaleFn(s1[s1.length-1])) / 2;
+          axisG.append('text').attr('x',cx).attr('y',14).attr('text-anchor','middle')
+            .attr('fill','rgba(212,169,100,0.55)').attr('font-size',9).attr('font-family','Spiegel').text('Split 1');
+        }
+        if (s2.length) {
+          const cx = (xScaleFn(s2[0]) + xScaleFn(s2[s2.length-1])) / 2;
+          axisG.append('text').attr('x',cx).attr('y',14).attr('text-anchor','middle')
+            .attr('fill','rgba(212,169,100,0.55)').attr('font-size',9).attr('font-family','Spiegel').text('Split 2');
+        }
+        axisG.append('text').attr('x',xScaleFn('__gap__')).attr('y',14).attr('text-anchor','middle').attr('fill','rgba(212,169,100,0.2)').attr('font-size',8).text('|');
+      } else {
+        patches.forEach(p => {
+          const label = p.replace(/^15\.0?/,'');
+          const x = xScaleFn(p);
+          const noData = !TEAM_STATS_IDX[p] || TEAM_STATS_IDX[p].games === 0;
+          const opacity = noData ? 0.25 : 0.75;
+          const lbl = axisG.append('text').attr('x',x).attr('y',14).attr('text-anchor','middle')
+            .attr('fill',`rgba(212,169,100,${opacity})`).attr('font-size',9).attr('font-weight','400').attr('font-family','Spiegel').text(label);
+          if (noData) {
+            const tip = `Patch ${p} — ${TEAM_NAME} had no games`;
+            lbl.style('cursor','help').on('mouseover',evt=>showTT(tip,evt.clientX,evt.clientY)).on('mouseout',hideTT);
+            axisG.append('text').attr('x',x+7).attr('y',9).attr('text-anchor','middle').attr('fill',`rgba(212,169,100,${opacity+0.1})`).attr('font-size',8).attr('font-family','Spiegel').text('*').style('cursor','help').on('mouseover',evt=>showTT(tip,evt.clientX,evt.clientY)).on('mouseout',hideTT);
+          }
+        });
+      }
+    }
+
+    // FLIP/Expand play — mechanical open for new rows, slide for pure reorders
+    if (_pbAnimateReorder) {
+      const st = scroll.scrollTop;
+
+      // Identify new rows (not in old snapshot)
+      const newRowEls = [];
+      scroll.querySelectorAll('.pb-row[data-champion]').forEach(row => {
+        if (_flipOldTops[row.dataset.champion] == null) newRowEls.push(row);
+      });
+
+      if (newRowEls.length > 0) {
+        // New rows present: mechanical expand, displacing other rows.
+        // Collapse new rows to 0 height synchronously (before paint) so they
+        // open from nothing and push adjacent rows outward as they expand.
+        newRowEls.forEach(row => {
+          row.style.overflow = 'hidden';
+          row.style.height   = '0px';
+          row.style.opacity  = '0';
+        });
+        // Force layout so the 0px height registers before we start transitions
+        scroll.getBoundingClientRect();
+
+        newRowEls.forEach((row, i) => {
+          const delay = Math.min(i, 12) * 28;
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            row.style.transition =
+              `height 240ms cubic-bezier(0.16,1,0.3,1) ${delay}ms,` +
+              `opacity 180ms ease ${delay + 20}ms`;
+            row.style.height  = '68px';
+            row.style.opacity = '1';
+            setTimeout(() => {
+              row.style.height    = '';
+              row.style.overflow  = '';
+              row.style.opacity   = '';
+              row.style.transition = '';
+            }, 260 + delay);
+          }));
+        });
+
+      } else {
+        // Pure reorder (sort change, no new/leaving rows): FLIP slide existing rows
+        scroll.querySelectorAll('.pb-row[data-champion]').forEach(row => {
+          const oldTop = _flipOldTops[row.dataset.champion];
+          const newTop = row.offsetTop - st;
+          if (oldTop != null && Math.abs(oldTop - newTop) > 2) {
+            row.style.transform  = `translateY(${oldTop - newTop}px)`;
+            row.style.transition = 'none';
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+              row.style.transition = 'transform 300ms cubic-bezier(0.25, 0.46, 0.45, 0.94)';
+              row.style.transform  = 'translateY(0)';
+              setTimeout(() => { row.style.transform = ''; row.style.transition = ''; }, 310);
+            }));
+          }
+        });
+      }
+
+      _flipOldTops = {};
+    }
+
+    requestAnimationFrame(syncPBScrollbar);
+    console.log(`[Team PB] ${TEAM_NAME}: ${champList.length} champions shown, sort:${pbSortMode}, split:${pbSplit}`);
+  }
+
+  function syncPBScrollbar() {
+    const sc=document.getElementById('pb-scroll'),th=document.getElementById('pb-scrollbar-thumb'),tr=document.getElementById('pb-scrollbar-track');
+    if(!sc||!th||!tr) return;
+    const tH=tr.offsetHeight,sH=sc.scrollHeight,cH=sc.clientHeight;
+    if(sH<=cH){th.style.height='100%';th.style.top='0px';return;}
+    const thH=Math.max(24,cH/sH*tH);
+    th.style.height=thH+'px'; th.style.top=(sc.scrollTop/(sH-cH)*(tH-thH))+'px';
+  }
+
+  /* Champion popup — enlarged chart + team record */
+  function openChampPopup(champion, champData) {
+    const ex = document.getElementById('pb-popup-overlay');
+    if (ex) ex.remove();
+
+    const teamUsage = TEAM_CHAMP_MAP[champion];
+    const wr = teamUsage && teamUsage.games>0 ? teamUsage.wins/teamUsage.games*100 : null;
+    const losses = teamUsage ? teamUsage.games - teamUsage.wins : 0;
+
+    const overlay = document.createElement('div');
+    overlay.className = 'pb-popup-overlay'; overlay.id = 'pb-popup-overlay';
+
+    const popup = document.createElement('div');
+    popup.className = 'pb-popup fr';
+    new HextechFrame(popup, { cs:14, ci:4, innerBorder:true });
+
+    const hdr = document.createElement('div'); hdr.className='pb-popup-header';
+    const ic = document.createElement('img'); ic.className='pb-champ-icon';
+    ic.style.cssText='width:36px;height:36px;border:1px solid rgba(212,169,100,0.3)';
+    ic.src=champIconPath(champion); ic.onerror=()=>{ic.style.display='none';};
+    const ti = document.createElement('span'); ti.className='pb-popup-title'; ti.textContent=champion;
+    const cl = document.createElement('button'); cl.className='pb-popup-close'; cl.textContent='× Close';
+    cl.addEventListener('click', ()=>overlay.remove());
+    hdr.appendChild(ic); hdr.appendChild(ti); hdr.appendChild(cl);
+
+    const body = document.createElement('div'); body.className='pb-popup-body';
+
+    // Enlarged chart
+    const chartWrap = document.createElement('div');
+    chartWrap.className = 'pb-popup-chart-wrap';
+    body.appendChild(chartWrap);
+
+    const legendWrap = document.createElement('div');
+    legendWrap.className = 'pb-popup-legend';
+    body.appendChild(legendWrap);
+
+    // Team record section
+    if (teamUsage) {
+      const recLabel = document.createElement('div');
+      recLabel.className = 'pb-popup-teams-label';
+      recLabel.textContent = `${TEAM_NAME} record with ${champion}`;
+      body.appendChild(recLabel);
+
+      const statRow = document.createElement('div');
+      statRow.className = 'pb-popup-stats';
+      [
+        {val:`${teamUsage.games}`, lbl:'Games Picked', color:'var(--hextech-light)'},
+        {val:`${wr!=null?wr.toFixed(1)+'%':'—'}`, lbl:'Win Rate', color: wr!=null?(wr>=50?'#01ccb9':'#c0392b'):'var(--dark-lightest)'},
+        {val:`${teamUsage.wins}W / ${losses}L`, lbl:'Record', color:'var(--gold-lightest)'},
+      ].forEach(s => {
+        const st=document.createElement('div'); st.className='pb-popup-stat';
+        const v=document.createElement('div'); v.className='pb-popup-stat-val'; v.textContent=s.val; v.style.color=s.color; v.style.fontSize='18px';
+        const l=document.createElement('div'); l.className='pb-popup-stat-lbl'; l.textContent=s.lbl;
+        st.appendChild(v); st.appendChild(l); statRow.appendChild(st);
+      });
+      body.appendChild(statRow);
+    }
+
+    popup.appendChild(hdr); popup.appendChild(body);
+    overlay.appendChild(popup); document.body.appendChild(overlay);
+    overlay.addEventListener('click', e=>{ if(e.target===overlay) overlay.remove(); });
+
+    // Draw enlarged chart
+    requestAnimationFrame(() => {
+      const W = chartWrap.offsetWidth || 580;
+      const H = 220;
+      const { items, hasBoth } = getActivePatchItems();
+      const patches = items.filter(p=>p!=='__gap__');
+      const margin = {top:18, right:10, bottom:20, left:28};
+      const cw2 = W-margin.left-margin.right, ch2 = H-margin.top-margin.bottom;
+      const xScale = d3.scalePoint().domain(items).range([0,cw2]).padding(0.4);
+      const allPick = patches.map(p=>champData.rates[p]??null).filter(r=>r!==null);
+      const allBan  = patches.map(p=>champData.banRates[p]??null).filter(r=>r!==null);
+      const allOpp  = patches.map(p=>(champData.oppBanRates||{})[p]??null).filter(r=>r!==null);
+      const yMax2 = Math.max(...allPick,...allBan,...allOpp,1);
+      const yScale = d3.scaleLinear().domain([0,Math.ceil(yMax2/10)*10]).range([ch2,0]);
+
+      const svg = d3.select(chartWrap).append('svg').attr('width',W).attr('height',H);
+      const g = svg.append('g').attr('transform',`translate(${margin.left},${margin.top})`);
+
+      g.selectAll('.gy').data(yScale.ticks(4)).enter().append('line').attr('class','gy').attr('x1',0).attr('x2',cw2).attr('y1',d=>yScale(d)).attr('y2',d=>yScale(d)).attr('stroke','rgba(255,255,255,0.05)').attr('stroke-dasharray','3,3');
+
+      if (hasBoth) {
+        const gapX=xScale('__gap__'),step=cw2/(items.length-1)*0.4;
+        g.append('rect').attr('x',gapX-step).attr('y',0).attr('width',step*2).attr('height',ch2).attr('fill','rgba(255,255,255,0.02)');
+      }
+
+      patches.forEach(p=>{
+        const chKey=normPatchKey(p), change=window.PATCH_CHANGES?.[chKey]?.[champion];
+        if(!change) return;
+        const cx2=xScale(p), color=change.type==='buff'?'#27ae60':change.type==='nerf'?'#c0392b':'#e6b800';
+        g.append('line').attr('x1',cx2).attr('x2',cx2).attr('y1',0).attr('y2',ch2).attr('stroke',color).attr('stroke-width',1).attr('stroke-dasharray','2,2').attr('opacity',0.5);
+        const it=change.type==='buff'?'▲':change.type==='nerf'?'▼':'◆';
+        g.append('text').attr('x',cx2).attr('y',-4).attr('text-anchor','middle').attr('fill',color).attr('font-size',8).text(it);
+      });
+
+      // Pick line (hextech #009baf)
+      const ld=items.map(p=>({patch:p,rate:p==='__gap__'?null:(champData.rates[p]??null)}));
+      g.append('path').datum(ld).attr('d',d3.line().defined(d=>d.patch!=='__gap__'&&d.rate!==null).x(d=>xScale(d.patch)).y(d=>yScale(d.rate)).curve(d3.curveMonotoneX)).attr('fill','none').attr('stroke','#009baf').attr('stroke-width',2);
+      ld.filter(d=>d.patch!=='__gap__'&&d.rate!==null).forEach(d=>g.append('circle').attr('cx',xScale(d.patch)).attr('cy',yScale(d.rate)).attr('r',3).attr('fill','#009baf').attr('stroke','#04131a').attr('stroke-width',1));
+
+      // League ban rate line (gold mid #d4a964)
+      const bd=items.map(p=>({patch:p,rate:p==='__gap__'?null:(champData.banRates[p]??null)}));
+      g.append('path').datum(bd).attr('d',d3.line().defined(d=>d.patch!=='__gap__'&&d.rate!==null).x(d=>xScale(d.patch)).y(d=>yScale(d.rate)).curve(d3.curveMonotoneX)).attr('fill','none').attr('stroke','#d4a964').attr('stroke-width',2);
+      bd.filter(d=>d.patch!=='__gap__'&&d.rate!==null).forEach(d=>g.append('circle').attr('cx',xScale(d.patch)).attr('cy',yScale(d.rate)).attr('r',3).attr('fill','#d4a964').attr('stroke','#04131a').attr('stroke-width',1));
+
+      // Opponent target bans (gold light #cebf86)
+      if (champData.oppBanRates) {
+        const od=items.map(p=>({patch:p,rate:p==='__gap__'?null:((champData.oppBanRates)[p]??null)}));
+        g.append('path').datum(od).attr('d',d3.line().defined(d=>d.patch!=='__gap__'&&d.rate!==null).x(d=>xScale(d.patch)).y(d=>yScale(d.rate)).curve(d3.curveMonotoneX)).attr('fill','none').attr('stroke','rgba(255,255,255,0.7)').attr('stroke-width',2).attr('stroke-dasharray','4,3');
+        od.filter(d=>d.patch!=='__gap__'&&d.rate!==null).forEach(d=>g.append('circle').attr('cx',xScale(d.patch)).attr('cy',yScale(d.rate)).attr('r',3).attr('fill','rgba(255,255,255,0.75)').attr('stroke','#04131a').attr('stroke-width',1));
+      }
+
+      g.append('g').call(d3.axisLeft(yScale).ticks(4).tickSize(0).tickFormat(d=>d+'%')).select('.domain').remove();
+      g.selectAll('.tick text').attr('fill','rgba(212,169,100,0.5)').attr('font-size',9).attr('font-family','Spiegel');
+      const xAxisG=g.append('g').attr('transform',`translate(0,${ch2})`);
+      patches.forEach(p=>xAxisG.append('text').attr('x',xScale(p)).attr('y',14).attr('text-anchor','middle').attr('fill','rgba(212,169,100,0.45)').attr('font-size',9).attr('font-family','Spiegel').text(p.replace('15.0','15.').replace('15.','').replace(/^15\./,'')));
+
+      // Per-patch transparent overlay rects in popup — combined tooltip on hover
+      const popupStep = xScale.step();
+      patches.forEach(p => {
+        if (!champAvailableInPatch(champion, p)) return;
+        const px       = xScale(p);
+        const pickVal  = champData.rates[p] ?? null;
+        const banVal   = champData.banRates[p] ?? null;
+        const oppVal   = champData.oppBanRates ? (champData.oppBanRates[p] ?? null) : null;
+        const chKey    = normPatchKey(p);
+        const change   = window.PATCH_CHANGES?.[chKey]?.[champion];
+        if (pickVal===null && banVal===null && oppVal===null && !change) return;
+        const pLabel   = p.replace(/^15\.0?/,'');
+        let tip = `<span style="color:rgba(212,169,100,0.55);font-size:11px;text-transform:uppercase;letter-spacing:0.1em">Patch ${pLabel}</span>`;
+        if (pickVal != null) tip += `\n<span style="color:#009baf">▪ Pick &nbsp;&nbsp;<strong>${pickVal.toFixed(1)}%</strong></span>`;
+        if (banVal  != null) tip += `\n<span style="color:#d4a964">▪ Ban &nbsp;&nbsp;&nbsp;<strong>${banVal.toFixed(1)}%</strong></span>`;
+        if (oppVal  != null) tip += `\n<span style="color:rgba(255,255,255,0.75)">▪ Opp ban <strong>${oppVal.toFixed(1)}%</strong></span>`;
+        if (change) {
+          const cc = change.type==='buff'?'#27ae60':change.type==='nerf'?'#c0392b':'#e6b800';
+          tip += `\n<span style="color:${cc}">▪ ${change.type.charAt(0).toUpperCase()+change.type.slice(1)}: ${change.changes.join(', ')}</span>`;
+        }
+        g.append('rect')
+          .attr('x', px - popupStep/2).attr('y', 0)
+          .attr('width', popupStep).attr('height', ch2)
+          .attr('fill', 'none')
+          .style('pointer-events', 'all')
+          .style('cursor', 'crosshair')
+          .on('mouseover', evt => showTT(tip, evt.clientX, evt.clientY))
+          .on('mouseout', hideTT);
+      });
+
+      // HTML legend (outside chart area)
+      const hasOppBans = champData.oppBanRates && Object.values(champData.oppBanRates).some(v => v != null && v > 0);
+      const lgItems = [
+        {color:'#009baf', label:'Pick rate (team)', dash:''},
+        {color:'#d4a964', label:'Team ban rate', dash:''},
+        ...(hasOppBans ? [{color:'rgba(255,255,255,0.75)', label:'Opponent bans vs. team', dash:'4,3'}] : []),
+      ];
+      legendWrap.innerHTML = lgItems.map(it => `
+        <div class="pb-popup-legend-item">
+          <svg width="20" height="8" style="flex-shrink:0">
+            <line x1="0" y1="4" x2="20" y2="4" stroke="${it.color}" stroke-width="2"${it.dash ? ` stroke-dasharray="${it.dash}"` : ''}/>
+            <circle cx="10" cy="4" r="2.5" fill="${it.color}"/>
+          </svg>
+          <span style="color:${it.color}">${it.label}</span>
+        </div>`).join('');
+    });
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     PLAYSTYLE TABLE HELPERS
+  ══════════════════════════════════════════════════════════════ */
+  function psBarCell(val, mn, mx, unit='', color='var(--hextech-mid)') {
+    if (val==null||isNaN(val)) return `<span style="color:var(--dark-lightest);font-style:italic;font-size:12px">—</span>`;
+    const pct = Math.min(100,Math.max(0,(val-mn)/(mx-mn)*100)).toFixed(0);
+    return `<div style="display:flex;flex-direction:column;align-items:flex-start;gap:3px">
+      <span style="font-size:12px;color:var(--gold-lightest);white-space:nowrap">${val.toFixed(1)}${unit}</span>
+      <div style="width:72px;height:3px;background:rgba(255,255,255,0.06);position:relative">
+        <div style="position:absolute;left:0;top:0;height:100%;width:${pct}%;background:${color}"></div>
+      </div>
+    </div>`;
+  }
+
+  function psCarryRoleCell(roles) {
+    if (!roles||!roles.length) return `<span style="color:var(--dark-lightest)">—</span>`;
+    const top2 = [...roles].sort((a,b)=>b.dmg-a.dmg).slice(0,2);
+    return top2.map((r,i)=>
+      `<div style="display:flex;align-items:center;gap:4px;justify-content:center${i>0?';margin-top:3px':''}">
+        <span style="color:var(--gold-lightest);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:0.06em">${r.label}</span>
+        <span style="color:rgba(243,226,210,0.4);font-size:11px">${r.dmg.toFixed(1)}%</span>
+      </div>`
+    ).join('');
+  }
+
+  function psRoleDeltaValues(roles, key, color) {
+    if (!roles||!roles.length) return `<span style="color:var(--dark-lightest)">—</span>`;
+    const deltas = POS_ORDER.map(pos => {
+      const role = roles.find(r=>r.pos===pos);
+      if (!role) return null;
+      const ga = GLOBAL_ROLE_AVG[pos]?.[key] ?? role[key];
+      return { ...role, delta: role[key] - ga };
+    }).filter(Boolean);
+    if (!deltas.length) return `<span style="color:var(--dark-lightest)">—</span>`;
+    const maxAbs = Math.max(...deltas.map(d=>Math.abs(d.delta)), 0.5);
+    const half = 30;
+    return `<div style="display:flex;flex-direction:column;gap:2px;padding:2px 0">`+
+      deltas.map(d => {
+        const isPos=d.delta>=0, w=(Math.abs(d.delta)/maxAbs*half).toFixed(1), s=isPos?'+':'', op=isPos?1:0.45;
+        return `<div style="display:flex;align-items:center;gap:3px">
+          <span style="font-size:11px;color:rgba(243,226,210,0.5);width:20px;flex-shrink:0;text-align:right">${d.label}</span>
+          <div style="width:${half*2}px;height:3px;background:rgba(255,255,255,0.06);position:relative;flex-shrink:0">
+            <div style="position:absolute;${isPos?'left:50%':'right:50%;left:auto'};top:0;height:100%;width:${w}px;background:${color};opacity:${op}"></div>
+            <div style="position:absolute;left:50%;top:0;margin-left:-0.5px;width:1px;height:100%;background:rgba(255,255,255,0.2)"></div>
+          </div>
+          <span style="font-size:11px;color:${color};opacity:${op};width:26px;flex-shrink:0">${s}${d.delta.toFixed(1)}%</span>
+        </div>`;
+      }).join('')+`</div>`;
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     PLAYSTYLE TABLE — renders team row + region row
+  ══════════════════════════════════════════════════════════════ */
+  function buildRolesFromPlayers(players) {
+    const byRole = {};
+    players.forEach(p => {
+      if (!byRole[p.position]) byRole[p.position] = { dmgSum:0, goldSum:0, n:0 };
+      byRole[p.position].dmgSum  += p.avg_damageshare;
+      byRole[p.position].goldSum += p.avg_goldshare;
+      byRole[p.position].n++;
+    });
+    return POS_ORDER.filter(pos=>byRole[pos]).map(pos=>({
+      pos, label: POS_LABEL[pos]||pos,
+      dmg:  byRole[pos].dmgSum  / byRole[pos].n,
+      gold: byRole[pos].goldSum / byRole[pos].n,
+    }));
+  }
+
+  function psWrCell(wr, games, color) {
+    if (wr == null) return `<span style="color:var(--dark-lightest);font-style:italic;font-size:12px">—</span>`;
+    const pct = Math.min(100, Math.max(0, (wr - 30) / 40 * 100)).toFixed(0);
+    const gLabel = games != null ? `<span style="font-size:11px;color:var(--dark-lightest);margin-left:3px">${games}g</span>` : '';
+    return `<div style="display:flex;flex-direction:column;align-items:flex-start;gap:3px">
+      <div style="display:flex;align-items:baseline;gap:2px">
+        <span style="font-size:13px;font-weight:600;color:${color}">${wr.toFixed(1)}%</span>${gLabel}
+      </div>
+      <div style="width:60px;height:3px;background:rgba(255,255,255,0.06);position:relative">
+        <div style="position:absolute;left:0;top:0;height:100%;width:${pct}%;background:${color}"></div>
+        <div style="position:absolute;left:50%;top:0;margin-left:-0.5px;width:1px;height:100%;background:rgba(255,255,255,0.15)"></div>
+      </div>
+    </div>`;
+  }
+
+  function psObjCell(val, regionVal, color) {
+    if (val == null) return `<span style="color:var(--dark-lightest);font-style:italic;font-size:12px">—</span>`;
+    const mn = 3, mx = 9;
+    const pct = Math.min(100, Math.max(0, (val - mn) / (mx - mn) * 100)).toFixed(0);
+    const delta = regionVal != null ? val - regionVal : null;
+    const deltaStr = delta != null
+      ? `<span style="font-size:11px;color:${delta>=0?color:'rgba(212,169,100,0.4)'};margin-left:3px">${delta>=0?'+':''}${delta.toFixed(1)}</span>`
+      : '';
+    return `<div style="display:flex;flex-direction:column;align-items:flex-start;gap:3px">
+      <div style="display:flex;align-items:baseline">
+        <span style="font-size:12px;color:var(--gold-lightest)">${val.toFixed(1)}</span>${deltaStr}
+      </div>
+      <div style="width:60px;height:3px;background:rgba(255,255,255,0.06);position:relative">
+        <div style="position:absolute;left:0;top:0;height:100%;width:${pct}%;background:${color}"></div>
+      </div>
+    </div>`;
+  }
+
+  function refreshPlaystyleTable() {
+    const tbody    = document.getElementById('ps-tbody');
+    if (!tbody) return;
+
+    tbody.innerHTML = '';
+    const teamColor = REGION_COLORS[TEAM_LEAGUE] || '#d4a964';
+
+    const _activePatchSet = splitActivePatchSet();
+
+    // Split-filtered team win rate from championTeamUsage
+    const teamWrPatches = window.D3_DATA.championTeamUsage
+      .filter(r => r.teamname === TEAM_NAME && _activePatchSet.has(r.patch));
+    const twGames = Math.round(teamWrPatches.reduce((s,r)=>s+r.games,0)/5);
+    const twWins  = Math.round(teamWrPatches.reduce((s,r)=>s+r.wins, 0)/5);
+    const teamWR  = twGames > 0 ? twWins/twGames*100 : null;
+
+    // Team objectives avg per patch
+    const teamStatPatches = Object.entries(TEAM_STATS_IDX)
+      .filter(([p]) => _activePatchSet.has(p)).map(([,v]) => v);
+    const teamAvgMin  = teamStatPatches.length ? teamStatPatches.reduce((s,r)=>s+r.avg_minutes,0)/teamStatPatches.length : null;
+    const teamAvgCkpm = teamStatPatches.length ? teamStatPatches.reduce((s,r)=>s+r.avg_ckpm,0)/teamStatPatches.length    : null;
+    const teamAvgObj  = teamStatPatches.length
+      ? teamStatPatches.reduce((s,r)=>s+(r.avg_dragons+r.avg_barons+r.avg_heralds+r.avg_void_grubs+(r.avg_atakhans||0)),0)/teamStatPatches.length
+      : null;
+
+    // Region aggregates
+    const regionPatches = Object.entries(METRICS_IDX[TEAM_LEAGUE] || {})
+      .filter(([p]) => _activePatchSet.has(p)).map(([,v]) => v);
+    const regionRoles = buildRolesFromPlayers(REGION_PLAYERS);
+    const teamRoles   = buildRolesFromPlayers(TEAM_PLAYERS);
+
+    const rAvg = key => {
+      const vals = regionPatches.map(p=>p[key]).filter(v=>v!=null&&!isNaN(v));
+      return vals.length ? vals.reduce((s,v)=>s+v,0)/vals.length : null;
+    };
+    const rAvgMin = rAvg('avg_minutes'), rAvgCk = rAvg('avg_ckpm');
+    const rAvgObj = regionPatches.length
+      ? regionPatches.reduce((s,r)=>s+(r.avg_dragons+r.avg_barons+r.avg_heralds+r.avg_void_grubs+(r.avg_atakhans||0)),0)/regionPatches.length
+      : null;
+
+    // Region win rate (~50% by construction, but compute explicitly)
+    const regionTeams = new Set(ALL_PROFILES.filter(p=>p.league===TEAM_LEAGUE).map(p=>p.teamname));
+    const rwData = window.D3_DATA.championTeamUsage
+      .filter(r => regionTeams.has(r.teamname) && _activePatchSet.has(r.patch));
+    const rwGames = Math.round(rwData.reduce((s,r)=>s+r.games,0)/5);
+    const rwWins  = Math.round(rwData.reduce((s,r)=>s+r.wins, 0)/5);
+    const regionWR = rwGames > 0 ? rwWins/rwGames*100 : 50;
+
+    // Team row
+    const trTeam = document.createElement('tr');
+    trTeam.style.cssText = 'background:rgba(1,48,58,0.22)';
+    trTeam.innerHTML = `
+      <td style="color:${teamColor};font-weight:700;vertical-align:middle">${TEAM_NAME||'—'}</td>
+      <td style="vertical-align:middle;text-align:left">${psBarCell(teamAvgMin, 0, 50, 'm')}</td>
+      <td style="vertical-align:middle;text-align:left">${psBarCell(teamAvgCkpm, 0, 1, '')}</td>
+      <td style="vertical-align:middle;text-align:left">${psObjCell(teamAvgObj, rAvgObj, teamColor)}</td>
+      <td style="vertical-align:middle;text-align:center">${psCarryRoleCell(teamRoles)}</td>
+      <td style="vertical-align:top;padding-top:4px">${psRoleDeltaValues(teamRoles,'dmg',teamColor)}</td>
+      <td style="vertical-align:top;padding-top:4px">${psRoleDeltaValues(teamRoles,'gold',teamColor)}</td>
+    `;
+    tbody.appendChild(trTeam);
+
+    // Region row
+    const trRegion = document.createElement('tr');
+    trRegion.style.cssText = 'background:rgba(42,46,55,0.18);opacity:0.85';
+    if (!TEAM_LEAGUE || regionPatches.length === 0) {
+      trRegion.innerHTML = `<td style="color:${teamColor};opacity:0.65;vertical-align:middle">${TEAM_LEAGUE||'—'}</td>
+        <td class="ps-na" colspan="6">No regional data</td>`;
+    } else {
+      trRegion.innerHTML = `
+        <td style="color:${teamColor};opacity:0.65;font-weight:600;vertical-align:middle;font-size:13px;text-transform:uppercase;letter-spacing:0.06em">${TEAM_LEAGUE} avg</td>
+        <td style="vertical-align:middle;text-align:left">${psBarCell(rAvgMin, 0, 50, 'm')}</td>
+        <td style="vertical-align:middle;text-align:left">${psBarCell(rAvgCk, 0, 1, '')}</td>
+        <td style="vertical-align:middle;text-align:left">${psObjCell(rAvgObj, null, teamColor)}</td>
+        <td style="vertical-align:middle;text-align:center">${psCarryRoleCell(regionRoles)}</td>
+        <td style="vertical-align:top;padding-top:4px">${psRoleDeltaValues(regionRoles,'dmg',teamColor)}</td>
+        <td style="vertical-align:top;padding-top:4px">${psRoleDeltaValues(regionRoles,'gold',teamColor)}</td>
+      `;
+    }
+    tbody.appendChild(trRegion);
+
+    const filterWR = document.getElementById('filter-team-wr');
+    if (filterWR) {
+      const wrColor = teamWR != null ? (teamWR >= 50 ? 'var(--hextech-light)' : 'rgba(192,57,43,0.9)') : 'var(--dark-lightest)';
+      filterWR.style.color = wrColor;
+      filterWR.textContent = teamWR != null ? teamWR.toFixed(1) + '% WR' : '—';
+    }
+
+    tbody.addEventListener('mouseover', e => {
+      const el = e.target.closest('[data-tip]');
+      if (el) showTT(el.dataset.tip, e.clientX, e.clientY);
+    });
+    tbody.addEventListener('mouseout', e => { if(e.target.closest('[data-tip]')) hideTT(); });
+
+    requestAnimationFrame(syncScrollbar);
+  }
+
+  function syncScrollbar() {
+    const sc=document.getElementById('ps-table-scroll'),th=document.getElementById('ps-scrollbar-thumb'),tr=document.getElementById('ps-scrollbar-track');
+    if(!sc||!th||!tr) return;
+    const tH=tr.offsetHeight,sH=sc.scrollHeight,cH=sc.clientHeight;
+    if(sH<=cH){tr.style.display='none';return;}
+    tr.style.display='';
+    const thH=Math.max(24,cH/sH*tH);
+    th.style.height=thH+'px'; th.style.top=(sc.scrollTop/(sH-cH)*(tH-thH))+'px';
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     PLAYSTYLE RADAR — per-role player vs region average
+  ══════════════════════════════════════════════════════════════ */
+  let activeRole = 'top';
+  let comparisonTeams = []; // team names, max 3
+
+  function getTeamLeague(teamName) {
+    const p = ALL_PROFILES.find(p => p.teamname === teamName);
+    return p ? p.league : '';
+  }
+
+  function getCompMainPlayer(teamName, role) {
+    const ps = ALL_PROFILES.filter(p => p.teamname === teamName && p.position === role);
+    if (!ps.length) return null;
+    return ps.sort((a, b) => b.games - a.games)[0];
+  }
+
+  // Returns the color for comparison team at position idx.
+  // Priority: region color (first team from that region) → hextech → gold.
+  // If two teams share a region, the first gets the region color; the second falls
+  // to the next available fallback in COMP_FALLBACKS order.
+  function getCompColor(idx) {
+    const league = getTeamLeague(comparisonTeams[idx]);
+    const rc     = REGION_COLORS[league];
+
+    // First team from its region gets the region color
+    if (rc && comparisonTeams.findIndex(n => getTeamLeague(n) === league) === idx)
+      return rc;
+
+    // Fallback: count how many earlier teams also need a fallback (don't get region color)
+    let fi = 0;
+    for (let i = 0; i < idx; i++) {
+      const l = getTeamLeague(comparisonTeams[i]);
+      const r = REGION_COLORS[l];
+      const usesRegion = r && comparisonTeams.findIndex(n => getTeamLeague(n) === l) === i;
+      if (!usesRegion) fi++;
+    }
+    return COMP_FALLBACKS[fi] || '#d4a964';
+  }
+
+  function renderCompareBar() {
+    const chips  = document.getElementById('ps-compare-chips');
+    const selEl  = document.getElementById('ps-compare-select');
+    if (!chips || !selEl) return;
+
+    // Rebuild chips
+    chips.innerHTML = '';
+    comparisonTeams.forEach((teamName, idx) => {
+      const cColor  = getCompColor(idx);
+      const cPlayer = getCompMainPlayer(teamName, activeRole);
+      const abbr    = teamName.length > 9 ? teamName.slice(0, 8) + '…' : teamName;
+      const lbl     = cPlayer ? `${abbr} · ${cPlayer.playername}` : abbr;
+
+      const chip = document.createElement('div');
+      chip.className = 'ps-compare-chip';
+      chip.style.borderColor = cColor;
+      chip.style.color = cColor;
+
+      const xBtn = document.createElement('button');
+      xBtn.className = 'ps-compare-chip-x';
+      xBtn.innerHTML = '×';
+      xBtn.title = `Remove ${teamName}`;
+      xBtn.addEventListener('click', () => {
+        comparisonTeams.splice(idx, 1);
+        renderCompareBar();
+        if (psView === 'radar' && _radarG) {
+          if (comparisonTeams.length === 0) {
+            // Fade out comparison polygons, then animate region back in
+            _radarG.select('.radar-comp-g').selectAll('*')
+              .transition().duration(250).ease(d3.easeCubicOut)
+              .attr('opacity', 0).remove();
+            setTimeout(() => { _setRegionVisible(true); _refreshRadarLegend(); }, 280);
+          } else {
+            _animateCompIdx = -1;
+            _refreshCompLayer();
+            _refreshRadarLegend();
+          }
+        }
+      });
+
+      const txt = document.createElement('span');
+      txt.textContent = lbl;
+
+      chip.appendChild(xBtn);
+      chip.appendChild(txt);
+      chips.appendChild(chip);
+    });
+
+    // Show/hide the dropdown — only visible when a player is selected
+    const playerSelected = activeSelector !== 'team';
+    selEl.style.display = playerSelected ? '' : 'none';
+
+    if (!playerSelected) return; // nothing else to do
+
+    // Rebuild select options — clear entire DOM (optgroups + options), keep placeholder
+    const placeholder = selEl.options[0];
+    selEl.innerHTML = '';
+    selEl.appendChild(placeholder);
+
+    const canAdd   = comparisonTeams.length < 3;
+    const excluded = new Set([TEAM_NAME, ...comparisonTeams]);
+    selEl.disabled = !canAdd;
+    selEl.title    = canAdd ? 'Add comparison team' : 'Maximum 3 comparison teams';
+
+    if (canAdd) {
+      const byLeague = buildTeamsByLeague();
+      LEAGUE_ORDER_CONST.forEach(lg => {
+        if (!byLeague[lg]) return;
+        const teams = byLeague[lg]
+          .filter(n => !excluded.has(n))
+          .sort((a, b) => (TEAM_WIN_RATES[b] || 0) - (TEAM_WIN_RATES[a] || 0));
+        if (!teams.length) return;
+        const grp = document.createElement('optgroup');
+        grp.label = lg;
+        teams.forEach(name => {
+          const opt = document.createElement('option');
+          const wr  = TEAM_WIN_RATES[name];
+          const hasGames = (TEAM_GAME_COUNTS[name] || 0) >= 50;
+          opt.value = name;
+          opt.textContent = hasGames
+            ? (wr != null ? `${name}  ${(wr*100).toFixed(0)}%` : name)
+            : `${name}  (< 50 games)`;
+          if (!hasGames) opt.disabled = true;
+          grp.appendChild(opt);
+        });
+        selEl.appendChild(grp);
+      });
+    }
+  }
+
+  // Last-rendered radar state — used to morph points rather than expand from center
+  let _radarLastN          = 0;
+  let _radarLastRegionPts  = null;
+  let _radarLastPlayerPts  = null;
+
+  // Module-level refs for surgical radar updates (set by _buildRadar)
+  let _radarSvg        = null;
+  let _radarG          = null;   // main transform group
+  let _radarAxes       = null;
+  let _radarAngleSlice = 0;
+  let _radarRScale     = null;
+  let _radarPlayer     = null;
+  let _radarRegionAvg  = null;
+  let _radarTeamColor  = '';
+  let _radarH          = 0;
+  let _animateCompIdx  = -1;  // index of newly-added comparison team (-1 = none)
+
+  function getMainPlayer(role) {
+    const ps = TEAM_PLAYERS.filter(p => p.position === role);
+    if (!ps.length) return null;
+    return ps.sort((a,b) => b.games - a.games)[0];
+  }
+
+  function getRegionAvgMetrics(role) {
+    // All players in same league + role, excluding this team
+    const ps = REGION_PLAYERS.filter(p => p.position === role && p.teamname !== TEAM_NAME);
+    if (!ps.length) return null;
+    const avgF = key => {
+      const vals = ps.map(p=>p[key]).filter(v=>v!=null&&!isNaN(v));
+      return vals.length ? vals.reduce((s,v)=>s+v,0)/vals.length : null;
+    };
+    const kp = (() => {
+      const valid = ps.filter(p=>p.avg_teamkills>0);
+      if (!valid.length) return null;
+      return valid.reduce((s,p)=>s+(p.avg_kills+p.avg_assists)/p.avg_teamkills,0)/valid.length;
+    })();
+    const rr = (() => {
+      const valid = ps.filter(p=>p.avg_deaths>0);
+      if (!valid.length) return null;
+      return valid.reduce((s,p)=>s+p.avg_damageshare/p.avg_deaths,0)/valid.length;
+    })();
+    const cs = (() => {
+      const valid = ps.filter(p=>(p.avg_monsterkills+p.avg_minionkills)>0);
+      if (!valid.length) return null;
+      return valid.reduce((s,p)=>s+p.avg_monsterkills/(p.avg_monsterkills+p.avg_minionkills),0)/valid.length;
+    })();
+    const apg = (() => {
+      const valid = ps.filter(p=>(p.avg_kills+p.avg_assists)>0);
+      if (!valid.length) return null;
+      return valid.reduce((s,p)=>s+p.avg_assists/(p.avg_kills+p.avg_assists),0)/valid.length;
+    })();
+    return {
+      kill_participation: kp,
+      damage_share:       avgF('avg_damageshare'),
+      vspm:               avgF('avg_vspm'),
+      gold_diff:          avgF('avg_winner_golddiffat15'),
+      first_blood:        avgF('firstbloodkill_rate'),
+      dpm:                avgF('avg_dpm'),
+      risk_reward:        rr,
+      damage_mitigated:   avgF('avg_damagemitigatedperminute'),
+      cs_share:           cs,
+      assists_per_game:   apg,
+      control_wards:      avgF('avg_controlwardsbought'),
+    };
+  }
+
+  function normalize(key, val, higher, role) {
+    if (val==null||isNaN(val)) return 0;
+    const ranges = PLAYER_RANGES_BY_ROLE[role] || {};
+    const r = ranges[key] || {mn:0, mx:1};
+    const range = r.mx - r.mn || 1;
+    const n = Math.min(1, Math.max(0, (val - r.mn) / range));
+    return higher === 1 ? n : 1-n;
+  }
+
+  function refreshRadar(animate = false) {
+    const wrap  = document.getElementById('ps-radar-svg-wrap');
+    const svgEl = document.getElementById('ps-radar-svg');
+    if (!wrap || !svgEl) return;
+    d3.select(svgEl).selectAll('*').remove();
+    _buildRadar(svgEl, wrap, animate);
+  }
+
+  function _buildRadar(svgEl, wrap, animate) {
+    const W = wrap.offsetWidth  || 300;
+    const H = wrap.offsetHeight || 300;
+
+    // No player selected — prompt the user
+    if (activeSelector === 'team') {
+      d3.select(svgEl).attr('width',W).attr('height',H)
+        .append('text').attr('x',W/2).attr('y',H/2)
+        .attr('text-anchor','middle').attr('dominant-baseline','middle')
+        .attr('fill','rgba(108,108,100,0.45)').attr('font-family','Spiegel').attr('font-size',11)
+        .text('Select a player to see their fingerprint');
+      return;
+    }
+
+    const player    = getMainPlayer(activeRole);
+    const regionAvg = getRegionAvgMetrics(activeRole);
+    const axesOrig  = RADAR_AXES[activeRole] || RADAR_AXES.mid;
+    const teamColor = REGION_COLORS[TEAM_LEAGUE] || '#d4a964';
+
+    if (!player && !regionAvg) {
+      d3.select(svgEl).attr('width',W).attr('height',H)
+        .append('text').attr('x',W/2).attr('y',H/2)
+        .attr('text-anchor','middle').attr('dominant-baseline','middle')
+        .attr('fill','rgba(108,108,100,0.4)').attr('font-family','Spiegel').attr('font-size',11)
+        .text('No player data for this role');
+      return;
+    }
+
+    const playerMetrics = player ? computePlayerMetrics(player) : null;
+    const missingKeys = new Set(
+      axesOrig.filter(ax => {
+        const pv = playerMetrics ? playerMetrics[ax.key] : null;
+        const rv = regionAvg ? regionAvg[ax.key] : null;
+        return pv == null || rv == null;
+      }).map(ax => ax.key)
+    );
+    const axes = [
+      ...axesOrig.filter(ax => !missingKeys.has(ax.key)),
+      ...axesOrig.filter(ax =>  missingKeys.has(ax.key)),
+    ];
+    const N = axes.length;
+
+    const radius = Math.max(Math.min(W/2, H/2) - 50, 50);
+    const cx = W/2, cy = H/2;
+    const angleSlice = Math.PI*2/N;
+    const rScale = d3.scaleLinear().domain([0,1]).range([0,radius]);
+
+    function pts(metrics) {
+      return axes.map((ax, i) => {
+        const v = metrics ? metrics[ax.key] : null;
+        const n = normalize(ax.key, v, ax.higher, activeRole);
+        const a = i*angleSlice - Math.PI/2;
+        return [Math.cos(a)*rScale(n), Math.sin(a)*rScale(n)];
+      });
+    }
+
+    const playerPts = player    ? pts(playerMetrics) : null;
+    const regionPts = regionAvg ? pts(regionAvg) : null;
+
+    const svg = d3.select(svgEl).attr('width',W).attr('height',H).style('overflow','visible');
+    const g = svg.append('g').attr('transform',`translate(${cx},${cy})`);
+
+    // Store module-level refs for surgical updates
+    _radarSvg = svg; _radarG = g;
+    _radarAxes = axes; _radarAngleSlice = angleSlice; _radarRScale = rScale;
+    _radarPlayer = player; _radarRegionAvg = regionAvg; _radarTeamColor = teamColor;
+    _radarH = H;
+
+    // Sub-groups for stable z-ordering: region → comparisons → player
+    const regionGrp = g.append('g').classed('radar-region-g', true);
+    const compGrp   = g.append('g').classed('radar-comp-g', true); // filled by _refreshCompLayer
+    const playerGrp = g.append('g').classed('radar-player-g', true);
+
+    // Grid rings
+    for (let lvl=1;lvl<=4;lvl++) {
+      const r = radius*lvl/4;
+      const rpts = d3.range(N).map(i=>{const a=i*angleSlice-Math.PI/2;return[Math.cos(a)*r,Math.sin(a)*r];});
+      g.append('polygon').attr('points',rpts.map(p=>p.join(',')).join(' '))
+       .attr('fill','none').attr('stroke','rgba(212,169,100,0.08)').attr('stroke-width',1);
+    }
+
+    // Axes + labels
+    axes.forEach((ax, i) => {
+      const a = i*angleSlice - Math.PI/2;
+      const cos=Math.cos(a), sin=Math.sin(a);
+      g.append('line').attr('x1',0).attr('y1',0)
+       .attr('x2',cos*radius).attr('y2',sin*radius)
+       .attr('stroke','rgba(212,169,100,0.12)').attr('stroke-width',1);
+
+      const lx = cos*(radius+22), ly = sin*(radius+22);
+      const anchor = Math.abs(cos)<0.3?'middle':cos<0?'end':'start';
+
+      const pv = playerMetrics ? playerMetrics[ax.key] : null;
+      const rv = regionAvg ? regionAvg[ax.key] : null;
+      const isMissing = missingKeys.has(ax.key);
+
+      const missingParts = [];
+      if (pv == null && player)    missingParts.push(`${player.playername}: no data`);
+      if (rv == null && regionAvg) missingParts.push(`${TEAM_LEAGUE} avg: no data`);
+      const missingNote = missingParts.length
+        ? `<br><span style="color:rgba(230,126,34,0.8);font-size:12px">* Missing — ${missingParts.join('; ')}</span>`
+        : '';
+
+      const tip = `<strong style="color:var(--gold-mid)">${ax.label}${isMissing ? ' *' : ''}</strong>`
+        + (ax.calc ? `<br><span style="color:rgba(212,169,100,0.4);font-size:12px">${ax.calc}</span>` : '')
+        + (ax.desc ? `<br><span style="color:rgba(243,226,210,0.6);font-size:12px;line-height:1.4;display:block;margin-top:3px;margin-bottom:3px">${ax.desc}</span>` : '')
+        + (player    ? `<br><span style="color:#dddddd">▪ ${player.playername}: ${pv!=null?pv.toFixed(2):'—'}</span>` : '')
+        + (regionAvg ? `<br><span style="color:${teamColor}">▪ ${TEAM_LEAGUE} avg: ${rv!=null?rv.toFixed(2):'—'}</span>` : '')
+        + missingNote;
+
+      const labelFill = isMissing ? 'rgba(212,169,100,0.38)' : 'rgba(212,169,100,0.65)';
+      g.append('text')
+       .attr('x',lx).attr('y',ly)
+       .attr('text-anchor',anchor).attr('dominant-baseline','middle')
+       .attr('fill',labelFill).attr('font-family','Spiegel').attr('font-size',9)
+       .text(ax.label + (isMissing ? ' *' : '')).style('cursor','help')
+       .on('mouseover', evt => showTT(tip, evt.clientX, evt.clientY))
+       .on('mouseout', hideTT);
+    });
+
+    // Build the start-points array for a polygon of exactly newN length:
+    //   i < oldN  → old position  (existing point slides to new position)
+    //   i >= oldN → final position (spawned point, already in place, no travel)
+    // Points from the old render that don't exist in the new set are simply absent.
+    function makeStart(oldPts, newPts) {
+      if (!oldPts) return null;
+      return newPts.map((pt, i) => i < oldPts.length ? [...oldPts[i]] : [...pt]);
+    }
+
+    const hasPrior    = animate && (_radarLastRegionPts !== null || _radarLastPlayerPts !== null);
+    const startRegion = hasPrior ? makeStart(_radarLastRegionPts, regionPts || []) : null;
+    const startPlayer = hasPrior ? makeStart(_radarLastPlayerPts, playerPts || []) : null;
+
+    // Region polygon — drawn into regionGrp, invisible when comparisons exist
+    if (regionPts) {
+      const isNewRegion = hasPrior && _radarLastRegionPts === null;
+      const fromPts = startRegion  ? startRegion
+                    : (animate && isNewRegion) ? regionPts.map(() => [0, 0])
+                    : regionPts;
+      const dur = isNewRegion ? 480 : 400;
+      const rPoly = regionGrp.append('polygon')
+        .attr('points', fromPts.map(p=>p.join(',')).join(' '))
+        .attr('fill',teamColor).attr('fill-opacity',0.1)
+        .attr('stroke',teamColor).attr('stroke-width',1.5).attr('stroke-opacity',0.65);
+      if (startRegion || isNewRegion) {
+        rPoly.transition().duration(dur).ease(d3.easeCubicOut)
+          .attr('points', regionPts.map(p=>p.join(',')).join(' '));
+      }
+      regionPts.forEach(([px,py], i) => {
+        const sx = (startRegion || isNewRegion) ? fromPts[i][0] : px;
+        const sy = (startRegion || isNewRegion) ? fromPts[i][1] : py;
+        const c = regionGrp.append('circle').attr('cx',sx).attr('cy',sy).attr('r',2.5)
+          .attr('fill',teamColor).attr('opacity',0.75);
+        if (sx !== px || sy !== py) {
+          c.transition().duration(dur).ease(d3.easeCubicOut).attr('cx',px).attr('cy',py);
+        }
+      });
+      // Hide region immediately if comparisons already exist (no animation on full rebuild)
+      regionGrp.attr('opacity', comparisonTeams.length > 0 ? 0 : 1);
+    }
+
+    // Comparison polygons drawn into compGrp by _refreshCompLayer (called below)
+
+    // Player polygon — drawn into playerGrp (always on top of comparisons)
+    if (playerPts) {
+      const isNewPlayer = hasPrior && _radarLastPlayerPts === null;
+      const fromPts = startPlayer  ? startPlayer
+                    : (animate && isNewPlayer) ? playerPts.map(() => [0, 0])
+                    : playerPts;
+      const dur = isNewPlayer ? 480 : 400;
+      const pPoly = playerGrp.append('polygon')
+        .attr('points', fromPts.map(p=>p.join(',')).join(' '))
+        .attr('fill','rgba(255,255,255,0.05)')
+        .attr('stroke','rgba(220,220,220,0.75)').attr('stroke-width',1.2).attr('stroke-opacity',1);
+      if (startPlayer || isNewPlayer) {
+        pPoly.transition().duration(dur).ease(d3.easeCubicOut)
+          .attr('points', playerPts.map(p=>p.join(',')).join(' '));
+      }
+      playerPts.forEach(([px,py], i) => {
+        const sx = (startPlayer || isNewPlayer) ? fromPts[i][0] : px;
+        const sy = (startPlayer || isNewPlayer) ? fromPts[i][1] : py;
+        const c = playerGrp.append('circle').attr('cx',sx).attr('cy',sy).attr('r',2.5)
+          .attr('fill','rgba(220,220,220,0.8)').attr('opacity',1);
+        if (sx !== px || sy !== py) {
+          c.transition().duration(dur).ease(d3.easeCubicOut).attr('cx',px).attr('cy',py);
+        }
+      });
+    }
+
+    // Save current points for next transition
+    _radarLastN         = N;
+    _radarLastRegionPts = regionPts ? regionPts.map(p=>[...p]) : null;
+    _radarLastPlayerPts = playerPts ? playerPts.map(p=>[...p]) : null;
+
+    // Draw comparison polygons and legend via shared helpers
+    _animateCompIdx = -1;
+    _refreshCompLayer(animate);
+    _refreshRadarLegend();
+
+    const regionCount = REGION_PLAYERS.filter(p=>p.position===activeRole&&p.teamname!==TEAM_NAME).length;
+
+    const radarFootnoteEl = document.getElementById('ps-radar-footnote');
+    if (radarFootnoteEl) {
+      const missingAxesForNote = axesOrig.filter(ax => missingKeys.has(ax.key));
+      if (missingAxesForNote.length) {
+        const notes = missingAxesForNote.map(ax => {
+          const pv = playerMetrics ? playerMetrics[ax.key] : null;
+          const rv = regionAvg ? regionAvg[ax.key] : null;
+          const who = [];
+          if (pv == null && player)    who.push(player.playername);
+          if (rv == null && regionAvg) who.push(`${TEAM_LEAGUE} avg`);
+          return who.length ? `${ax.label} (${who.join(', ')})` : ax.label;
+        });
+        radarFootnoteEl.textContent = `* Missing data — ${notes.join('; ')}`;
+      } else {
+        radarFootnoteEl.textContent = '';
+      }
+    }
+
+    console.log(`[Team Radar] ${TEAM_NAME} · ${activeRole}${player?' · '+player.playername:' · no player'} · region avg: ${regionCount} players`);
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     RADAR SURGICAL HELPERS
+     These operate on the live SVG without a full rebuild.
+  ══════════════════════════════════════════════════════════════ */
+
+  // Fade the region polygon group in or out.
+  function _setRegionVisible(visible) {
+    if (!_radarG) return;
+    _radarG.select('.radar-region-g')
+      .transition().duration(280).ease(d3.easeCubicOut)
+      .attr('opacity', visible ? 1 : 0);
+  }
+
+  // Redraw all comparison team polygons into the .radar-comp-g sub-group.
+  // animateAll=true: all expand from center (used on full radar rebuild).
+  // _animateCompIdx >= 0: only that index animates from center (new addition).
+  function _refreshCompLayer(animateAll = false) {
+    if (!_radarG || !_radarAxes || !_radarRScale) return;
+    const compG = _radarG.select('.radar-comp-g');
+    compG.selectAll('*').remove();
+
+    const ptsFor = metrics => _radarAxes.map((ax, i) => {
+      const v = metrics ? metrics[ax.key] : null;
+      const n = normalize(ax.key, v, ax.higher, activeRole);
+      const a = i * _radarAngleSlice - Math.PI / 2;
+      return [Math.cos(a) * _radarRScale(n), Math.sin(a) * _radarRScale(n)];
+    });
+
+    comparisonTeams.forEach((compName, idx) => {
+      const cColor  = getCompColor(idx);
+      const cPlayer = getCompMainPlayer(compName, activeRole);
+      if (!cPlayer) return;
+      const cPts   = ptsFor(computePlayerMetrics(cPlayer));
+      const isNew  = animateAll || idx === _animateCompIdx;
+      const from   = isNew ? cPts.map(() => [0, 0]) : cPts;
+
+      const poly = compG.append('polygon')
+        .attr('points', from.map(p => p.join(',')).join(' '))
+        .attr('fill', 'none')
+        .attr('stroke', cColor).attr('stroke-width', 1.2).attr('stroke-opacity', 0.8)
+        .attr('stroke-dasharray', '4,2');
+      if (isNew) {
+        poly.transition().duration(400).ease(d3.easeCubicOut)
+          .attr('points', cPts.map(p => p.join(',')).join(' '));
+      }
+      cPts.forEach(([px, py], i) => {
+        const sx = isNew ? from[i][0] : px, sy = isNew ? from[i][1] : py;
+        const c  = compG.append('circle').attr('cx', sx).attr('cy', sy).attr('r', 2)
+          .attr('fill', cColor).attr('opacity', 0.7);
+        if (isNew) c.transition().duration(400).ease(d3.easeCubicOut).attr('cx', px).attr('cy', py);
+      });
+    });
+
+    _animateCompIdx = -1;
+  }
+
+  // Rebuild only the legend (bottom-left of SVG).
+  // Region line is included only when no comparison teams are selected.
+  function _refreshRadarLegend() {
+    if (!_radarSvg) return;
+    _radarSvg.selectAll('.radar-legend-g').remove();
+
+    const lgItems = [];
+    if (_radarPlayer)
+      lgItems.push({ color: 'rgba(220,220,220,0.85)', label: `${_radarPlayer.playername} (${_radarPlayer.games}g)`, dash: null });
+    if (_radarRegionAvg && comparisonTeams.length === 0)
+      lgItems.push({ color: _radarTeamColor, label: `${TEAM_LEAGUE} ${POS_LABEL[activeRole] || activeRole} avg`, dash: null });
+    comparisonTeams.forEach((compName, idx) => {
+      const cColor  = getCompColor(idx);
+      const cPlayer = getCompMainPlayer(compName, activeRole);
+      if (cPlayer) lgItems.push({ color: cColor, label: `${compName} · ${cPlayer.playername}`, dash: '4,2' });
+    });
+
+    const H  = +_radarSvg.attr('height');
+    const lg = _radarSvg.append('g')
+      .classed('radar-legend-g', true)
+      .attr('transform', `translate(8,${H - lgItems.length * 14 - 8})`);
+    lgItems.forEach((it, i) => {
+      const ln = lg.append('line')
+        .attr('x1', 0).attr('y1', i * 14 + 5).attr('x2', 10).attr('y2', i * 14 + 5)
+        .attr('stroke', it.color).attr('stroke-width', 2);
+      if (it.dash) ln.attr('stroke-dasharray', it.dash);
+      lg.append('text')
+        .attr('x', 14).attr('y', i * 14 + 9)
+        .attr('fill', it.color).attr('font-family', 'Spiegel').attr('font-size', 9)
+        .text(it.label);
+    });
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     VIEW SWITCHER
+  ══════════════════════════════════════════════════════════════ */
+  let psView = 'table';
+
+  function switchView(v) {
+    psView = v;
+    document.querySelectorAll('.ps-view-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelector(`.ps-view-btn[data-view="${v}"]`).classList.add('active');
+    document.getElementById('ps-table-view').style.display = v==='table'?'flex':'none';
+    document.getElementById('ps-radar-view').style.display = v==='radar'?'flex':'none';
+    if (v==='radar') { renderCompareBar(); requestAnimationFrame(() => refreshRadar(true)); }
+    if (v==='table') requestAnimationFrame(syncScrollbar);
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     SWITCH TEAM — in-place animated team swap (no page reload)
+  ══════════════════════════════════════════════════════════════ */
+  let _filtersFrame = null;  // set in DOMContentLoaded
+  let _panelFrames  = [];    // set in DOMContentLoaded
+
+  function switchTeam(newName) {
+    if (!newName || newName === TEAM_NAME) return;
+
+    // Reset interaction state
+    activeSelector      = 'team';
+    activeRole          = 'top';
+    pbSortMode          = 'pick';
+    pbSplit             = 'all';
+    pbQuery             = '';
+    comparisonTeams     = [];
+    _radarLastN         = 0;
+    _radarLastRegionPts = null;
+    _radarLastPlayerPts = null;
+
+    // Update URL without reload so back/forward works
+    const url = new URL(window.location.href);
+    url.searchParams.set('team', newName);
+    history.replaceState({}, '', url.toString());
+
+    // Recompute all team-specific data
+    loadTeamData(newName);
+
+    // Reset controls
+    document.querySelectorAll('[data-split]').forEach(b =>
+      b.classList.toggle('active', b.dataset.split === 'all'));
+    document.querySelectorAll('.pb-sort-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('pb-sort-pick')?.classList.add('active');
+    const pbSearchEl = document.getElementById('pb-search');
+    if (pbSearchEl) pbSearchEl.value = '';
+
+    // Reset playstyle to table view and clear comparison bar
+    switchView('table');
+    renderCompareBar();
+
+    // Re-trigger dividers
+    document.querySelectorAll('.divider').forEach(divEl => {
+      divEl.classList.remove('div-active');
+      void divEl.offsetWidth;
+      divEl.classList.add('div-active');
+    });
+
+    // Update identity directly — names scramble into place, no fades
+    renderTeamIdentity(/* scramble= */ true);
+    const badge = document.getElementById('team-region-badge');
+    scrambleText(badge, badge.textContent, 340);
+
+    // Rebuild pick/ban rows with stagger (champion pool changes completely)
+    _pbAnimateLines = true;
+    refreshPickBan();
+    refreshPlaystyleTable();
+    _pbAnimateLines = false;
+
+    const sel = document.getElementById('team-select');
+    if (sel) sel.value = newName;
+
+    console.log(`[Team] switched → ${newName} (${TEAM_LEAGUE})`);
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     INIT
+  ══════════════════════════════════════════════════════════════ */
+  document.addEventListener('DOMContentLoaded', () => {
+    // HextechFrame borders — store refs for switchTeam re-tracing
+    _filtersFrame = new HextechFrame(document.getElementById('team-filters'), {cs:12,ci:4,innerBorder:true});
+    document.querySelectorAll('.bottom-panel').forEach(el => _panelFrames.push(new HextechFrame(el, {cs:14,ci:4,innerBorder:true})));
+
+    // Populate team selector — deduplicated, sorted by win rate desc
+    const sel = document.getElementById('team-select');
+    if (sel) {
+      const byLeague = buildTeamsByLeague();
+      LEAGUE_ORDER_CONST.forEach(lg => {
+        if (!byLeague[lg]) return;
+        const teams = byLeague[lg]
+          .sort((a, b) => (TEAM_WIN_RATES[b] || 0) - (TEAM_WIN_RATES[a] || 0));
+        if (!teams.length) return;
+        const grp = document.createElement('optgroup');
+        grp.label = lg;
+        teams.forEach(name => {
+          const opt = document.createElement('option');
+          const wr  = TEAM_WIN_RATES[name];
+          const hasGames = (TEAM_GAME_COUNTS[name] || 0) >= 50;
+          opt.value = name;
+          opt.textContent = hasGames
+            ? (wr != null ? `${name}  ${(wr*100).toFixed(0)}%` : name)
+            : `${name}  (< 50 games)`;
+          if (!hasGames) opt.disabled = true;
+          if (name === TEAM_NAME) opt.selected = true;
+          grp.appendChild(opt);
+        });
+        sel.appendChild(grp);
+      });
+      sel.addEventListener('change', () => {
+        if (sel.value && sel.value !== TEAM_NAME)
+          switchTeam(sel.value);
+      });
+    }
+
+    // Render identity — default state is team view (no player selected)
+    renderTeamIdentity();
+
+    // Pick/Ban sort buttons — FLIP-animate reorder + hover tooltips
+    const _pbSortTips = {
+      pick:   'Pick rate — how often this team picks this champion per patch',
+      ban:    'Team ban rate — how often this team bans this champion in their own draft per patch',
+      threat: 'Opponent bans — how often opponents specifically ban this champion against this team per patch',
+    };
+    ['pick','ban','threat'].forEach(mode => {
+      const btn = document.getElementById(`pb-sort-${mode}`);
+      btn.addEventListener('click', () => {
+        pbSortMode = mode;
+        document.querySelectorAll('.pb-sort-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        withFlipReorder(() => refreshPickBan());
+      });
+      btn.addEventListener('mouseover', evt => showTT(_pbSortTips[mode], evt.clientX, evt.clientY));
+      btn.addEventListener('mouseout', hideTT);
+    });
+
+    // Split filter buttons — FLIP-animate reorder + re-trigger dividers
+    document.querySelectorAll('[data-split]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        pbSplit = btn.dataset.split;
+        document.querySelectorAll('[data-split]').forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.divider').forEach(divEl => {
+          divEl.classList.remove('div-active');
+          void divEl.offsetWidth;
+          divEl.classList.add('div-active');
+        });
+        withFlipReorder(() => {
+          refreshPickBan();
+          refreshPlaystyleTable();
+          if (psView === 'radar') refreshRadar(true);
+        });
+      });
+    });
+    document.getElementById('pb-search').addEventListener('input', e => { pbQuery=e.target.value; refreshPickBan(); });
+
+    // Compare select — add team to radar comparison (surgical update, no full rebuild)
+    const compareSelEl = document.getElementById('ps-compare-select');
+    if (compareSelEl) {
+      compareSelEl.addEventListener('change', () => {
+        const v = compareSelEl.value;
+        if (!v || comparisonTeams.length >= 3 || comparisonTeams.includes(v) || v === TEAM_NAME) {
+          compareSelEl.value = '';
+          return;
+        }
+        const prevCount = comparisonTeams.length;
+        comparisonTeams.push(v);
+        _animateCompIdx = comparisonTeams.length - 1;
+        compareSelEl.value = '';
+        renderCompareBar();
+        if (psView === 'radar' && _radarG) {
+          if (prevCount === 0) {
+            // Fade out region polygon, then draw the first comparison team
+            _setRegionVisible(false);
+            setTimeout(() => { _refreshCompLayer(); _refreshRadarLegend(); }, 300);
+          } else {
+            _refreshCompLayer();
+            _refreshRadarLegend();
+          }
+        }
+      });
+    }
+
+    // PB scrollbar
+    const pbSc=document.getElementById('pb-scroll');
+    if (pbSc) pbSc.addEventListener('scroll', syncPBScrollbar);
+    const pbTh=document.getElementById('pb-scrollbar-thumb'), pbTr=document.getElementById('pb-scrollbar-track');
+    if (pbTh&&pbTr&&pbSc) {
+      let sY,sT;
+      pbTh.addEventListener('mousedown', e=>{
+        e.preventDefault(); sY=e.clientY; sT=pbSc.scrollTop;
+        const mv=ev=>{const dy=ev.clientY-sY,tH=pbTr.offsetHeight,thH=pbTh.offsetHeight,scH=pbSc.scrollHeight,cH=pbSc.clientHeight;pbSc.scrollTop=sT+dy*(scH-cH)/(tH-thH);};
+        const up=()=>{document.removeEventListener('mousemove',mv);document.removeEventListener('mouseup',up);};
+        document.addEventListener('mousemove',mv); document.addEventListener('mouseup',up);
+      });
+    }
+    new ResizeObserver(()=>refreshPickBan()).observe(document.getElementById('pb-scroll-outer'));
+
+    // Playstyle view switch
+    document.querySelectorAll('.ps-view-btn').forEach(btn => btn.addEventListener('click', ()=>switchView(btn.dataset.view)));
+
+    // Playstyle scrollbar
+    const psSc=document.getElementById('ps-table-scroll');
+    if (psSc) psSc.addEventListener('scroll', syncScrollbar);
+    const psTh=document.getElementById('ps-scrollbar-thumb'), psTr=document.getElementById('ps-scrollbar-track');
+    if (psTh&&psTr&&psSc) {
+      let sY,sT;
+      psTh.addEventListener('mousedown', e=>{
+        e.preventDefault(); sY=e.clientY; sT=psSc.scrollTop;
+        const mv=ev=>{const dy=ev.clientY-sY,tH=psTr.offsetHeight,thH=psTh.offsetHeight,scH=psSc.scrollHeight,cH=psSc.clientHeight;psSc.scrollTop=sT+dy*(scH-cH)/(tH-thH);};
+        const up=()=>{document.removeEventListener('mousemove',mv);document.removeEventListener('mouseup',up);};
+        document.addEventListener('mousemove',mv); document.addEventListener('mouseup',up);
+      });
+    }
+
+    // ResizeObservers
+    new ResizeObserver(()=>{ if(psView==='radar')refreshRadar();else syncScrollbar(); }).observe(document.getElementById('ps-radar-svg-wrap'));
+    new ResizeObserver(syncScrollbar).observe(document.getElementById('ps-table-scroll'));
+    new ResizeObserver(syncPBScrollbar).observe(document.getElementById('pb-scroll-outer'));
+
+    // Initial render (no row animation — entrance handles panel reveal)
+    refreshPickBan();
+    refreshPlaystyleTable();
+
+    /* ══════════════════════════════════════════════════════════════
+       ENTRANCE SEQUENCE — motion.md staged reveal
+       frame → glow → lines → content → data → idle
+    ══════════════════════════════════════════════════════════════ */
+    const page        = document.querySelector('.page');
+    const topnav      = document.querySelector('.topnav');
+    const teamFilters = document.getElementById('team-filters');
+    const dividers    = [...document.querySelectorAll('.divider')];
+    const bottomPanels = [...document.querySelectorAll('.bottom-panel')];
+
+    // Hide elements that will be revealed in sequence
+    [topnav, teamFilters].forEach(el => { if (el) el.style.opacity = '0'; });
+    bottomPanels.forEach(el => el.style.opacity = '0');
+
+    // t=0   : Page fades from black
+    fadeIn(page, 0, motion.fast * 2);
+
+    // t=100 : Top nav slides up
+    slideUp(topnav, 100, motion.medium);
+
+    // t=280 : Filters frame traces (line-draw animation)
+    if (_filtersFrame) _filtersFrame.animateEntrance(280, 550);
+
+    // t=370 : Filters content fades in
+    fadeIn(teamFilters, 370, motion.medium);
+
+    // t=560 : Divider activates — gem pulses + lines burst open
+    if (dividers[0]) activateDivider(dividers[0], 560);
+
+    // t=720+ : Bottom panels stagger in left-to-right
+    bottomPanels.forEach((panel, i) => {
+      const t = 720 + i * 130;
+      _panelFrames[i].animateEntrance(t, 480);
+      fadeIn(panel, t + 60, motion.medium);
+    });
+  });
+  </script>
+</body>
+</html>

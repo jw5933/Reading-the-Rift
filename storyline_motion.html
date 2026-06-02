@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reading the Rift — Storyline (Motion)</title>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <!-- data/d3_full.js sets window.D3_DATA — loaded via <script> so file:// works without a server -->
+  <script src="data/d3_full.js"></script>
+  <style>
+    /* ── FONTS ─────────────────────────────────────────────────── */
+    @font-face {
+      font-family: 'BeaufortForLoL';
+      src: url('assets/fonts/BeaufortForLoL-OTF/BeaufortforLOL-Bold.otf') format('opentype');
+      font-weight: 700; font-style: normal;
+    }
+    @font-face {
+      font-family: 'BeaufortForLoL';
+      src: url('assets/fonts/BeaufortForLoL-OTF/BeaufortforLOL-Medium.otf') format('opentype');
+      font-weight: 600; font-style: normal;
+    }
+    @font-face {
+      font-family: 'BeaufortForLoL';
+      src: url('assets/fonts/BeaufortForLoL-OTF/BeaufortforLOL-Regular.otf') format('opentype');
+      font-weight: 400; font-style: normal;
+    }
+    @font-face {
+      font-family: 'Spiegel';
+      src: url('assets/fonts/Spiegel-TTF/Spiegel_TT_Regular.ttf') format('truetype');
+      font-weight: 400; font-style: normal;
+    }
+    @font-face {
+      font-family: 'Spiegel';
+      src: url('assets/fonts/Spiegel-TTF/Spiegel_TT_SemiBold.ttf') format('truetype');
+      font-weight: 600; font-style: normal;
+    }
+    @font-face {
+      font-family: 'Spiegel';
+      src: url('assets/fonts/Spiegel-TTF/Spiegel_TT_Bold.ttf') format('truetype');
+      font-weight: 700; font-style: normal;
+    }
+
+    /* ── TOKENS ─────────────────────────────────────────────────── */
+    :root {
+      --gold-lightest: #f3e2d2;
+      --gold-light:    #cebf86;
+      --gold-mid:      #d4a964;
+      --gold-dark:     #7e5915;
+      --gold-darkest:  #493503;
+
+      --hextech-lightest: #c3fbfc;
+      --hextech-light:    #01ccb9;
+      --hextech-mid:      #009baf;
+      --hextech-dark:     #01303a;
+      --hextech-darkest:  #071224;
+
+      --dark-lightest: #6c6c64;
+      --dark-light:    #444547;
+      --dark-mid:      #2a2e37;
+      --dark-dark:     #1d2730;
+      --dark-darkest:  #04131a;
+
+      --lck: #5dade2;
+      --lpl: #c0392b;
+      --lec: #8e44ad;
+      --lta: #e67e22;
+      --lcp: #27ae60;
+
+      --sp-outer: 1.5vw;
+      --sp-gap:   0.8vw;
+      --sp-inner: 1vw;
+    }
+
+    /* ── RESET ──────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; }
+
+    /* ── BASE ───────────────────────────────────────────────────── */
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--dark-darkest);
+      color: var(--gold-lightest);
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px;
+      font-weight: 400;
+    }
+
+    /* ── PAGE ───────────────────────────────────────────────────── */
+    .page {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+      padding: var(--sp-outer);
+      gap: var(--sp-gap);
+      background:
+        radial-gradient(ellipse 80% 50% at 50% 0%,
+          rgba(1,48,58,0.55) 0%, transparent 70%),
+        var(--dark-darkest);
+    }
+
+    /* fr = framed container: position:relative so SVG overlay can be absolute */
+    .fr { position: relative; }
+
+    /* ── SECTION DIVIDER ────────────────────────────────────────── */
+    .divider {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+      height: 10px;
+    }
+    .divider::before,
+    .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(
+        to right, transparent,
+        var(--gold-dark) 20%,
+        var(--gold-dark) 80%,
+        transparent
+      );
+    }
+    .divider .gem {
+      width: 7px; height: 7px;
+      background: var(--gold-mid);
+      transform: rotate(45deg);
+      flex-shrink: 0;
+      margin: 0 10px;
+    }
+
+    /* ── SECTION LABEL ──────────────────────────────────────────── */
+    .sec-label {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 11px; font-weight: 400;
+      color: var(--hextech-mid);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      flex-shrink: 0;
+    }
+    .sec-label.section-header {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 24px; font-weight: 700;
+      color: var(--gold-mid);
+      letter-spacing: 0.06em;
+      text-align: center;
+      width: 100%;
+    }
+    .data-scope-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: flex-start;
+    }
+    .scope-section-lbl {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 11px; font-weight: 400;
+      color: var(--hextech-mid);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       HEADER
+    ═══════════════════════════════════════════════════════════ */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.9vw 1.2vw;
+      background: linear-gradient(135deg, #071e2c 0%, #071224 60%, #04131a 100%);
+      flex-shrink: 0;
+    }
+
+    .header-left {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .header-title {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 32px; font-weight: 700;
+      color: var(--gold-mid);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      line-height: 1;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .header-subtitle {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 16px; font-weight: 600;
+      color: var(--gold-light);
+      letter-spacing: 0.02em;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .header-authors {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px; font-weight: 400;
+      color: var(--dark-lightest);
+    }
+
+    /* ── DATA SCOPE ─────────────────────────────────────────────── */
+    .data-scope {
+      display: flex;
+      gap: var(--sp-gap);
+      align-items: stretch;
+    }
+
+    .scope-stat {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 0.55vw 0.85vw;
+      background: rgba(1,48,58,0.6);
+      min-width: 76px;
+    }
+
+    .scope-value {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 24px; font-weight: 700;
+      color: var(--hextech-light);
+      line-height: 1;
+      padding-bottom: 5px;
+      border-bottom: 1px solid rgba(212,169,100,0.28);
+      width: 100%;
+    }
+
+    .scope-lbl {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 11px; font-weight: 400;
+      color: var(--dark-lightest);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-top: 3px;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       MAIN
+    ═══════════════════════════════════════════════════════════ */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-gap);
+      min-height: 0;
+    }
+
+    /* ── YEAR STORYLINE ROW ─────────────────────────────────── */
+    .story-row {
+      flex: 1;
+      display: flex;
+      gap: var(--sp-gap);
+      min-height: 0;
+    }
+
+    .story-card {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: linear-gradient(170deg, #0d1e2a 0%, #071224 100%);
+      padding: var(--sp-inner);
+      gap: 5px;
+      min-width: 0;
+    }
+
+    /* Accent color token per category — used by JS to set top SVG edge */
+    .story-card[data-cat="popular"] { --accent: #01ccb9; }
+    .story-card[data-cat="threat"]  { --accent: #c0392b; }
+    .story-card[data-cat="rising"]  { --accent: #27ae60; }
+    .story-card[data-cat="falling"] { --accent: #6c6c64; }
+
+    .card-category {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 11px; font-weight: 400;
+      color: var(--accent, var(--dark-lightest));
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+
+    .card-heading {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 18px; font-weight: 600;
+      color: var(--gold-mid);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .card-champion {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 1px dashed rgba(212,169,100,0.1);
+      gap: 5px;
+      overflow: hidden;
+    }
+
+    .card-champ-icon {
+      width: 88px; height: 88px;
+      background: rgba(1,48,58,0.5);
+      border: 1px solid rgba(212,169,100,0.2);
+      display: flex;
+      align-items: center; justify-content: center;
+      color: var(--dark-lightest);
+      font-size: 11px;
+    }
+
+    .card-champ-name {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 24px; font-weight: 700;
+      color: var(--gold-lightest);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      text-align: center;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .card-stat-pct {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 24px; font-weight: 700;
+      color: var(--gold-mid);
+      letter-spacing: 0.04em;
+      text-align: center;
+      line-height: 1;
+    }
+
+    .card-stat {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px; font-weight: 400;
+      color: var(--dark-lightest);
+      text-align: center;
+    }
+
+    .placeholder-msg {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 11px; font-weight: 400;
+      color: rgba(108,108,100,0.45);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      text-align: center;
+    }
+
+    /* ── REGIONAL SECTION ───────────────────────────────────── */
+    .regional-row {
+      display: flex;
+      gap: var(--sp-gap);
+      flex-shrink: 0;
+      height: 150px;
+    }
+
+    .region-card {
+      flex: 1;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 10px;
+      padding: 0 var(--sp-inner);
+      background: linear-gradient(135deg, #0d1e2a 0%, #071224 100%);
+      min-width: 0;
+    }
+
+    /* Region color tokens — used by JS and CSS for tags */
+    .region-card[data-region="LCK"]  { --rc: #5dade2; }
+    .region-card[data-region="LPL"]  { --rc: #c0392b; }
+    .region-card[data-region="LEC"]  { --rc: #8e44ad; }
+    .region-card[data-region="LTAN"] { --rc: #e67e22; }
+    .region-card[data-region="LCP"]  { --rc: #27ae60; }
+
+    .region-icon-slot {
+      width: 60px; height: 60px;
+      background: rgba(1,48,58,0.4);
+      border: 1px solid rgba(212,169,100,0.15);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center; justify-content: center;
+      color: var(--dark-lightest);
+      font-size: 10px;
+    }
+
+    .region-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .region-tag {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 11px; font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--rc, var(--dark-lightest));
+    }
+
+    .region-champ-name {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 24px; font-weight: 700;
+      color: var(--gold-lightest);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      line-height: 1;
+    }
+
+    .region-stat-pct {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 24px; font-weight: 700;
+      color: var(--gold-mid);
+      letter-spacing: 0.04em;
+      line-height: 1;
+    }
+
+    .region-champ-stat {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px; font-weight: 400;
+      color: var(--dark-lightest);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       NAV FOOTER
+    ═══════════════════════════════════════════════════════════ */
+    .nav-footer {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 13px; font-weight: 700;
+      color: var(--dark-darkest);
+      background: var(--gold-mid);
+      border: none;
+      padding: 0.55em 1.8em;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      clip-path: polygon(
+        0 0, calc(100% - 10px) 0, 100% 10px,
+        100% 100%, 10px 100%, 0 calc(100% - 10px)
+      );
+      transition: background 0.15s;
+    }
+    .nav-btn:hover { background: var(--gold-lightest); }
+    .nav-btn svg { width: 14px; height: 14px; }
+
+    /* ── HEADER RIGHT — splits list + data scope ────────────────── */
+    .header-right {
+      display: flex;
+      gap: calc(var(--sp-gap) * 1.5);
+      align-items: center;
+    }
+
+    /* ── SPLIT FILTER BUTTONS ─────────────────────────────────── */
+    .split-filter {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+      padding-right: calc(var(--sp-gap) * 1.5);
+      border-right: 1px solid rgba(212,169,100,0.18);
+    }
+
+    .split-btn {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 11px; font-weight: 400;
+      color: var(--dark-lightest);
+      background: transparent;
+      border: 1px solid rgba(212,169,100,0.2);
+      padding: 5px 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      text-align: left;
+      white-space: nowrap;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+
+    .split-btn:hover:not(.active) {
+      border-color: var(--gold-mid);
+      color: var(--gold-light);
+      background: rgba(212,169,100,0.05);
+    }
+
+    .split-btn.active {
+      border-color: var(--hextech-light);
+      color: var(--hextech-light);
+      background: rgba(1,204,185,0.08);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       MOTION — Hextech activation system (motion.md)
+       Principle: staged reveals, mechanical timing, restrained easing.
+       Sequence: frame → glow → structural lines → content → data → idle
+    ═══════════════════════════════════════════════════════════ */
+
+    /* Page starts dark — entrance animation reveals it */
+    .page { opacity: 0; }
+
+    .page > * { position: relative; z-index: 1; }
+
+    /* ── CHAMPION ICON ENTRANCE — scale-in from 0.88 ──────────── */
+    @keyframes iconReveal {
+      from { opacity: 0; transform: scale(0.88); }
+      to   { opacity: 1; transform: scale(1);    }
+    }
+    .card-champ-icon img,
+    .region-icon-slot img {
+      animation: iconReveal 0.45s cubic-bezier(0.16,1,0.3,1) both;
+    }
+
+    /* ── DIVIDER — lines start contracted, gem starts dark ───────
+       Activated by JS adding .div-active class at the right moment. */
+    .divider::before {
+      transform: scaleX(0);
+      transform-origin: 100% 50%; /* right edge → expands leftward from gem */
+    }
+    .divider::after {
+      transform: scaleX(0);
+      transform-origin: 0% 50%;  /* left edge → expands rightward from gem */
+    }
+    .divider .gem {
+      opacity: 0;
+      animation: none;
+      transform: rotate(45deg) scale(0.4);
+    }
+
+    /* Gem: flash → pulse → burst → settle → resume idle */
+    @keyframes gemActivate {
+      0%   { opacity: 0;   transform: rotate(45deg) scale(0.4);  box-shadow: none; }
+      18%  { opacity: 1;   transform: rotate(45deg) scale(1.1);  }
+      30%  { opacity: 0.7; transform: rotate(45deg) scale(0.8);
+             box-shadow: 0 0 6px 2px rgba(212,169,100,0.35); }
+      58%  { opacity: 1;   transform: rotate(45deg) scale(1.6);
+             box-shadow: 0 0 16px 5px rgba(212,169,100,0.75); }
+      80%  { transform: rotate(45deg) scale(0.95);
+             box-shadow: 0 0 4px 1px rgba(212,169,100,0.15); }
+      100% { opacity: 0.5; transform: rotate(45deg) scale(1);    box-shadow: none; }
+    }
+
+    /* Lines: flash-open → collapse → hold → energetic burst */
+    @keyframes divLineReveal {
+      0%   { transform: scaleX(0);     }
+      14%  { transform: scaleX(0.38);  } /* partial flash — "previously open" */
+      30%  { transform: scaleX(0);     } /* collapse */
+      44%  { transform: scaleX(0);     } /* hold / charge */
+      88%  { transform: scaleX(1.025); } /* energetic overshoot */
+      100% { transform: scaleX(1);     }
+    }
+
+    @keyframes gemPulse {
+      0%,100% { opacity: 0.5; transform: rotate(45deg) scale(1);    }
+      50%      { opacity: 1;  transform: rotate(45deg) scale(1.25); }
+    }
+
+    /* Apply both animations when activated — gemPulse resumes after gemActivate */
+    .divider.div-active .gem {
+      animation:
+        gemActivate 680ms cubic-bezier(0.16,1,0.3,1) both,
+        gemPulse    4s   ease-in-out infinite 680ms;
+    }
+    .divider.div-active::before {
+      animation: divLineReveal 650ms cubic-bezier(0.16,1,0.3,1) 90ms both;
+      transform-origin: 100% 50%;
+    }
+    .divider.div-active::after {
+      animation: divLineReveal 650ms cubic-bezier(0.16,1,0.3,1) 90ms both;
+      transform-origin: 0% 50%;
+    }
+
+    /* ── ACTIVE FILTER BUTTON — energy glow cycle ──────────────
+       Stabilized "locked-in" state per motion.md click philosophy. */
+    @keyframes activeGlow {
+      0%,100% { box-shadow: 0 0 0   0 rgba(1,204,185,0);    }
+      50%      { box-shadow: 0 0 10px 1px rgba(1,204,185,0.28); }
+    }
+    .split-btn.active { animation: activeGlow 3s ease-in-out infinite; }
+    .split-btn.active:hover { animation: none; }
+
+    /* ── SPLIT BTN CLICK RIPPLE — radial energy pulse ─────────── */
+    .split-btn { position: relative; overflow: hidden; }
+    .split-btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(1,204,185,0.2);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s;
+    }
+    .split-btn:active::after { opacity: 1; transition: none; }
+
+    /* ── SCOPE STAT HOVER — edge illumination ───────────────── */
+    .scope-stat { transition: background 0.2s; }
+    .scope-stat:hover { background: rgba(1,48,58,0.9); }
+  </style>
+</head>
+<body>
+  <div class="page">
+
+    <!-- ════════════════════════════════════════
+         HEADER
+    ════════════════════════════════════════ -->
+    <header class="header fr">
+      <div class="header-left">
+        <div class="header-title">Reading the Rift</div>
+        <div class="header-subtitle">A Visualization of League of Legends Esports 2025</div>
+        <div class="header-authors">Keye Yu and Jade Wang</div>
+      </div>
+
+      <div class="header-right">
+
+        <div class="split-filter" id="split-filter">
+          <span style="font-family:'Spiegel',sans-serif;font-size:11px;font-weight:400;color:var(--hextech-mid);text-transform:uppercase;letter-spacing:0.12em;flex-shrink:0">Patches</span>
+          <button class="split-btn active" data-mode="all">All Patches</button>
+          <button class="split-btn" data-mode="s1">Split 1 · 15.6 – 15.11</button>
+          <button class="split-btn" data-mode="s2">Split 2 · 15.13 – 15.17</button>
+        </div>
+
+        <div class="data-scope-wrap">
+          <span class="scope-section-lbl">Data Breakdown</span>
+          <div class="data-scope">
+            <div class="scope-stat fr">
+              <span class="scope-value" id="stat-regions">5</span>
+              <span class="scope-lbl">Regions</span>
+            </div>
+            <div class="scope-stat fr">
+              <span class="scope-value" id="stat-patches">15</span>
+              <span class="scope-lbl">Patches</span>
+            </div>
+            <div class="scope-stat fr">
+              <span class="scope-value" id="stat-games">—</span>
+              <span class="scope-lbl">Games</span>
+            </div>
+            <div class="scope-stat fr">
+              <span class="scope-value" id="stat-champions">159</span>
+              <span class="scope-lbl">Champions</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </header>
+
+    <!-- DIVIDER -->
+    <div class="divider"><span class="gem"></span></div>
+
+    <!-- ════════════════════════════════════════
+         MAIN
+    ════════════════════════════════════════ -->
+    <main class="main">
+
+      <span class="sec-label section-header">Storyline</span>
+
+      <div class="story-row">
+
+        <div class="story-card fr" data-cat="popular">
+          <span class="card-category">Most Picked</span>
+          <span class="card-heading">Popular</span>
+          <div class="card-champion">
+            <div class="card-champ-icon"></div>
+            <span class="card-champ-name placeholder-msg">Loading…</span>
+            <span class="card-stat-pct">—</span>
+            <span class="card-stat">—</span>
+          </div>
+        </div>
+
+        <div class="story-card fr" data-cat="threat">
+          <span class="card-category">Most Banned</span>
+          <span class="card-heading">Threat</span>
+          <div class="card-champion">
+            <div class="card-champ-icon"></div>
+            <span class="card-champ-name placeholder-msg">Loading…</span>
+            <span class="card-stat-pct">—</span>
+            <span class="card-stat">—</span>
+          </div>
+        </div>
+
+        <div class="story-card fr" data-cat="rising">
+          <span class="card-category">Largest Pick Rate Increase</span>
+          <span class="card-heading">Rising Star</span>
+          <div class="card-champion">
+            <div class="card-champ-icon"></div>
+            <span class="card-champ-name placeholder-msg">Loading…</span>
+            <span class="card-stat-pct">—</span>
+            <span class="card-stat">—</span>
+          </div>
+        </div>
+
+        <div class="story-card fr" data-cat="falling">
+          <span class="card-category">Largest Pick Rate Decrease</span>
+          <span class="card-heading">Falling Star</span>
+          <div class="card-champion">
+            <div class="card-champ-icon"></div>
+            <span class="card-champ-name placeholder-msg">Loading…</span>
+            <span class="card-stat-pct">—</span>
+            <span class="card-stat">—</span>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="divider"><span class="gem"></span></div>
+      <span class="sec-label section-header">Top Picks</span>
+
+      <div class="regional-row">
+
+        <div class="region-card fr" data-region="LCK">
+          <div class="region-icon-slot"></div>
+          <div class="region-info">
+            <span class="region-tag">LCK</span>
+            <span class="region-champ-name placeholder-msg">Loading…</span>
+            <span class="region-stat-pct">—</span>
+            <span class="region-champ-stat">—</span>
+          </div>
+        </div>
+
+        <div class="region-card fr" data-region="LPL">
+          <div class="region-icon-slot"></div>
+          <div class="region-info">
+            <span class="region-tag">LPL</span>
+            <span class="region-champ-name placeholder-msg">Loading…</span>
+            <span class="region-stat-pct">—</span>
+            <span class="region-champ-stat">—</span>
+          </div>
+        </div>
+
+        <div class="region-card fr" data-region="LEC">
+          <div class="region-icon-slot"></div>
+          <div class="region-info">
+            <span class="region-tag">LEC</span>
+            <span class="region-champ-name placeholder-msg">Loading…</span>
+            <span class="region-stat-pct">—</span>
+            <span class="region-champ-stat">—</span>
+          </div>
+        </div>
+
+        <div class="region-card fr" data-region="LTAN">
+          <div class="region-icon-slot"></div>
+          <div class="region-info">
+            <span class="region-tag">LTA N</span>
+            <span class="region-champ-name placeholder-msg">Loading…</span>
+            <span class="region-stat-pct">—</span>
+            <span class="region-champ-stat">—</span>
+          </div>
+        </div>
+
+        <div class="region-card fr" data-region="LCP">
+          <div class="region-icon-slot"></div>
+          <div class="region-info">
+            <span class="region-tag">LCP</span>
+            <span class="region-champ-name placeholder-msg">Loading…</span>
+            <span class="region-stat-pct">—</span>
+            <span class="region-champ-stat">—</span>
+          </div>
+        </div>
+
+      </div>
+
+    </main>
+
+    <!-- ════════════════════════════════════════
+         NAV FOOTER
+    ════════════════════════════════════════ -->
+    <footer class="nav-footer">
+      <a href="overview_motion.html" class="nav-btn">
+        Regional Analysis
+        <svg viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+        </svg>
+      </a>
+    </footer>
+
+  </div>
+
+  <script>
+    /* ════════════════════════════════════════════════════════════════
+       HextechFrame — SVG border renderer.
+
+       Implements exactly the STYLE.md frame/border pattern:
+         • Rectangular container — hard 90° corners, no rounding
+         • L-bracket corner details at each corner (always gold)
+         • Diamond accents at midpoints of long edges
+             midDiamonds  = true for containers wider than tall
+             sideDiamonds = true for containers taller than wide
+         • Double-line treatment on key borders:
+             outer edge 1px + inner inset line 1px, ~3px apart
+
+       All values re-render via ResizeObserver on layout changes.
+    ════════════════════════════════════════════════════════════════ */
+    class HextechFrame {
+      constructor(el, opts = {}) {
+        this.el = el;
+        this.o = Object.assign({
+          stroke:       '#d4a964', // Gold mid — borders/frames per STYLE.md
+          topStroke:    null,      // override top edge color
+          bottomStroke: null,      // override bottom edge color
+          leftStroke:   null,      // override left edge color
+          rightStroke:  null,      // override right edge color
+          cs:   14,  // corner bracket arm length (px)
+          ci:    4,  // corner bracket inset from outer edge (px)
+          ds:    4,  // diamond accent half-size (px)
+          midDiamonds:  false, // diamonds at top/bottom midpoints (wide containers)
+          sideDiamonds: false, // diamonds at left/right midpoints (tall containers)
+          strokeWeight: 1,     // 1px default, 2px for emphasis — STYLE.md
+          innerBorder:  false, // double-line: outer + inner ~3px apart — STYLE.md
+          ii:    3,  // inner border inset (px); ~3px per STYLE.md spec
+        }, opts);
+
+        this._svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        Object.assign(this._svg.style, {
+          position: 'absolute', top: '0', left: '0',
+          width: '100%', height: '100%',
+          pointerEvents: 'none',
+          overflow: 'visible',
+          zIndex: '0',
+        });
+        el.appendChild(this._svg);
+
+        this._ro = new ResizeObserver(() => this._draw());
+        this._ro.observe(el);
+        this._draw();
+      }
+
+      _draw() {
+        const W = this.el.offsetWidth;
+        const H = this.el.offsetHeight;
+        if (!W || !H) return;
+
+        const svg = this._svg;
+        svg.innerHTML = '';
+        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+        svg.setAttribute('width',  W);
+        svg.setAttribute('height', H);
+
+        const { stroke, cs, ci, ds,
+                midDiamonds, sideDiamonds,
+                strokeWeight, innerBorder, ii } = this.o;
+        const ts = this.o.topStroke    || stroke;
+        const bs = this.o.bottomStroke || stroke;
+        const ls = this.o.leftStroke   || stroke;
+        const rs = this.o.rightStroke  || stroke;
+        const o  = 0.5;
+        const sw = strokeWeight;
+
+        /* Path line */
+        const L = (d, color, w = sw) => {
+          const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          p.setAttribute('d', d);
+          p.setAttribute('stroke', color);
+          p.setAttribute('stroke-width', String(w));
+          p.setAttribute('fill', 'none');
+          svg.appendChild(p);
+        };
+        /* Filled diamond */
+        const D = (cx, cy, sz, color) => {
+          const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          p.setAttribute('d', `M${cx} ${cy-sz}L${cx+sz} ${cy}L${cx} ${cy+sz}L${cx-sz} ${cy}Z`);
+          p.setAttribute('fill', color);
+          p.setAttribute('stroke', 'none');
+          svg.appendChild(p);
+        };
+
+        /* ── TOP edge ────────────────────────────────────────── */
+        if (midDiamonds) {
+          L(`M ${o} ${o} L ${W/2-ds-2} ${o}`, ts);
+          L(`M ${W/2+ds+2} ${o} L ${W-o} ${o}`, ts);
+          D(W/2, o, ds, ts);
+        } else {
+          L(`M ${o} ${o} L ${W-o} ${o}`, ts);
+        }
+
+        /* ── BOTTOM edge ─────────────────────────────────────── */
+        if (midDiamonds) {
+          L(`M ${o} ${H-o} L ${W/2-ds-2} ${H-o}`, bs);
+          L(`M ${W/2+ds+2} ${H-o} L ${W-o} ${H-o}`, bs);
+          D(W/2, H-o, ds, bs);
+        } else {
+          L(`M ${o} ${H-o} L ${W-o} ${H-o}`, bs);
+        }
+
+        /* ── LEFT edge ───────────────────────────────────────── */
+        if (sideDiamonds) {
+          L(`M ${o} ${o} L ${o} ${H/2-ds-2}`, ls);
+          L(`M ${o} ${H/2+ds+2} L ${o} ${H-o}`, ls);
+          D(o, H/2, ds, ls);
+        } else {
+          L(`M ${o} ${o} L ${o} ${H-o}`, ls);
+        }
+
+        /* ── RIGHT edge ──────────────────────────────────────── */
+        if (sideDiamonds) {
+          L(`M ${W-o} ${o} L ${W-o} ${H/2-ds-2}`, rs);
+          L(`M ${W-o} ${H/2+ds+2} L ${W-o} ${H-o}`, rs);
+          D(W-o, H/2, ds, rs);
+        } else {
+          L(`M ${W-o} ${o} L ${W-o} ${H-o}`, rs);
+        }
+
+        /* ── CORNER BRACKETS ─────────────────────────────────── */
+        // L-shaped, inset ci px from the outer corner, arms cs px long.
+        // Always drawn in base gold regardless of left/right overrides.
+        L(`M ${ci+cs} ${ci} L ${ci} ${ci} L ${ci} ${ci+cs}`, stroke); // TL
+        L(`M ${W-ci-cs} ${ci} L ${W-ci} ${ci} L ${W-ci} ${ci+cs}`, stroke); // TR
+        L(`M ${ci} ${H-ci-cs} L ${ci} ${H-ci} L ${ci+cs} ${H-ci}`, stroke); // BL
+        L(`M ${W-ci} ${H-ci-cs} L ${W-ci} ${H-ci} L ${W-ci-cs} ${H-ci}`, stroke); // BR
+
+        /* ── INNER BORDER (double-line treatment) ────────────── */
+        // Second line ~3px inside the outer rectangle, per STYLE.md.
+        // Always 1px; runs between the corner bracket zones.
+        if (innerBorder) {
+          const ib = ii + o;
+          L(`M ${ib+ci} ${ib} L ${W-ib-ci} ${ib}`, ts, 1);
+          L(`M ${ib+ci} ${H-ib} L ${W-ib-ci} ${H-ib}`, bs, 1);
+          L(`M ${ib} ${ib+ci} L ${ib} ${H-ib-ci}`, ls, 1);
+          L(`M ${W-ib} ${ib+ci} L ${W-ib} ${H-ib-ci}`, rs, 1);
+        }
+      }
+
+      /* Line-trace entrance — animates all stroke paths with stroke-dasharray.
+         Filled diamonds (no stroke) are skipped. Paths stagger 18 ms apart. */
+      animateEntrance(delay = 0, dur = 500) {
+        this._svg.querySelectorAll('path[fill="none"]').forEach((path, i) => {
+          const len = path.getTotalLength();
+          if (!len) return;
+          d3.select(path)
+            .attr('stroke-dasharray', len)
+            .attr('stroke-dashoffset', len)
+            .transition()
+            .delay(delay + i * 18)
+            .duration(dur)
+            .ease(d3.easeCubicOut)
+            .attr('stroke-dashoffset', 0);
+        });
+      }
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       DATA — Storyline dashboard
+    ════════════════════════════════════════════════════════════ */
+
+    // Oracle's Elixir name → Data Dragon key (matches local icon filenames)
+    const OE_TO_DD = {
+      "Aurelion Sol":   "AurelionSol",
+      "Bel'Veth":       "Belveth",
+      "Cho'Gath":       "Chogath",
+      "Dr. Mundo":      "DrMundo",
+      "Jarvan IV":      "JarvanIV",
+      "K'Sante":        "KSante",
+      "Kai'Sa":         "KaiSa",
+      "Kha'Zix":        "Khazix",
+      "Kog'Maw":        "KogMaw",
+      "LeBlanc":        "Leblanc",
+      "Lee Sin":        "LeeSin",
+      "Master Yi":      "MasterYi",
+      "Miss Fortune":   "MissFortune",
+      "Nunu & Willump": "Nunu",
+      "Rek'Sai":        "RekSai",
+      "Renata Glasc":   "Renata",
+      "Tahm Kench":     "TahmKench",
+      "Twisted Fate":   "TwistedFate",
+      "Vel'Koz":        "Velkoz",
+      "Xin Zhao":       "XinZhao",
+    };
+
+    const champKey   = name => OE_TO_DD[name] ?? name.replace(/[^a-zA-Z0-9]/g, '');
+    const champIcon  = name => `assets/champion_icons/${champKey(name)}.png`;
+    const champLabel = name => name === "Nunu & Willump" ? "Nunu" : name;
+
+    function setIcon(el, name) {
+      const img = document.createElement('img');
+      img.src   = champIcon(name);
+      img.alt   = name;
+      img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+      img.onerror = () => { img.remove(); el.textContent = '?'; };
+      el.textContent = '';
+      el.appendChild(img);
+    }
+
+    function fillCard(cat, champ, statValue, statCtx) {
+      const card = document.querySelector(`.story-card[data-cat="${cat}"]`);
+      if (!card || !champ) return;
+      setIcon(card.querySelector('.card-champ-icon'), champ);
+      const nameEl = card.querySelector('.card-champ-name');
+      nameEl.textContent = champLabel(champ);
+      nameEl.classList.remove('placeholder-msg');
+      card.querySelector('.card-stat-pct').textContent = statValue;
+      card.querySelector('.card-stat').textContent     = statCtx;
+    }
+
+    /* ════════════════════════════════════════════════════════════════
+       MOTION SYSTEM — tokens + utilities (motion.md)
+       Sequence: frame → glow → structural lines → content → data → idle
+    ════════════════════════════════════════════════════════════════ */
+    const motion = {
+      instant:       80,
+      fast:          180,
+      medium:        450,
+      slow:          900,
+      page:          1200,
+      easePrimary:   d3.easeCubicOut,
+      easeSecondary: d3.easeSinInOut,
+    };
+
+    /* Fade an element in with optional delay */
+    function fadeIn(el, delay = 0, dur = motion.medium) {
+      d3.select(el)
+        .style('opacity', 0)
+        .transition().delay(delay).duration(dur).ease(motion.easePrimary)
+        .style('opacity', 1);
+    }
+
+    /* Slide element up from dy offset while fading in */
+    function slideUp(el, delay = 0, dur = motion.medium, dy = 8) {
+      d3.select(el)
+        .style('opacity', 0)
+        .style('transform', `translateY(${dy}px)`)
+        .transition().delay(delay).duration(dur).ease(motion.easePrimary)
+        .style('opacity', 1)
+        .style('transform', 'translateY(0px)');
+    }
+
+    /* Count a scope-stat element from its current value to target */
+    function countUp(elId, target, delay = 0, dur = motion.slow) {
+      const node = typeof elId === 'string'
+        ? document.getElementById(elId) : elId;
+      if (!node) return;
+      d3.select(node)
+        .transition().delay(delay).duration(dur).ease(motion.easeSecondary)
+        .tween('text', function() {
+          const start = parseFloat(this.textContent.replace(/,/g,'')) || 0;
+          const interp = d3.interpolate(start, target);
+          return t => { this.textContent = Math.round(interp(t)).toLocaleString(); };
+        });
+    }
+
+    /* Shared state: last computed stats (read by entrance animation) */
+    let _firstRender = true;
+    let _lastStats   = { regions: 5, patches: 11, games: 0, champions: 0 };
+
+    /* ════════════════════════════════════════════════════════════════
+       DATA — compute from window.D3_DATA (data/d3_full.js).
+       Works on file:// without a server — no fetch() needed.
+       Worlds (15.21–15.24) not in dataset; filter is S1 / S2 / All.
+    ════════════════════════════════════════════════════════════════ */
+    {
+      const S1      = ['15.06','15.07','15.08','15.09','15.10','15.11'];
+      const S2      = ['15.13','15.14','15.15','15.16','15.17'];
+      const REGIONS = ['LCK','LPL','LEC','LTA N','LCP'];
+      const R_ATTR  = { 'LCK':'LCK','LPL':'LPL','LEC':'LEC','LTA N':'LTAN','LCP':'LCP' };
+
+      const { presence } = window.D3_DATA;
+
+      // ── PRE-INDEX: global (ALL league) per patch ─────────────────
+      const patchIdx = {};
+      presence.forEach(r => {
+        if (r.league !== 'ALL') return;
+        if (!patchIdx[r.patch]) patchIdx[r.patch] = { _total: r.patch_games };
+        patchIdx[r.patch][r.champion] = r.games;
+        if (r.ban_count) patchIdx[r.patch][`_b_${r.champion}`] = r.ban_count;
+      });
+
+      // ── RENDER ───────────────────────────────────────────────────
+      function render(mode) {
+        const patches = mode === 's1' ? S1 : mode === 's2' ? S2 : [...S1, ...S2];
+        const pSet    = new Set(patches);
+
+        // Computation —————————————————————————————————————————————
+        let totalGames = 0;
+        const champGames = {};
+        patches.forEach(p => {
+          const pi = patchIdx[p]; if (!pi) return;
+          totalGames += pi._total;
+          Object.entries(pi).forEach(([k, v]) => {
+            if (k !== '_total' && !k.startsWith('_b_')) champGames[k] = (champGames[k] || 0) + v;
+          });
+        });
+
+        const champs   = Object.keys(champGames);
+        const pickRate = c => totalGames ? champGames[c] / totalGames * 100 : 0;
+        const popular  = champs.reduce((a, b) => pickRate(a) > pickRate(b) ? a : b);
+
+        const champBans = {};
+        patches.forEach(p => {
+          const pi = patchIdx[p]; if (!pi) return;
+          Object.entries(pi).forEach(([k, v]) => {
+            if (k.startsWith('_b_')) champBans[k.slice(3)] = (champBans[k.slice(3)] || 0) + v;
+          });
+        });
+        const banRate = c => totalGames ? (champBans[c] || 0) / totalGames * 100 : 0;
+        const threat  = Object.keys(champBans).length
+          ? Object.keys(champBans).reduce((a, b) => banRate(a) > banRate(b) ? a : b)
+          : null;
+
+        let rising, falling, rDelta, fDelta, rCtx, fCtx, rCat, fCat;
+        if (mode === 'all') {
+          const s1Tot = S1.reduce((s, p) => s + (patchIdx[p]?._total || 0), 0);
+          const s2Tot = S2.reduce((s, p) => s + (patchIdx[p]?._total || 0), 0);
+          const cgS1 = {}, cgS2 = {};
+          S1.forEach(p => { const pi = patchIdx[p]; if (!pi) return; Object.entries(pi).forEach(([k,v]) => { if (k!=='_total' && !k.startsWith('_b_')) cgS1[k]=(cgS1[k]||0)+v; }); });
+          S2.forEach(p => { const pi = patchIdx[p]; if (!pi) return; Object.entries(pi).forEach(([k,v]) => { if (k!=='_total' && !k.startsWith('_b_')) cgS2[k]=(cgS2[k]||0)+v; }); });
+          const r1=c=>s1Tot?(cgS1[c]||0)/s1Tot*100:0, r2=c=>s2Tot?(cgS2[c]||0)/s2Tot*100:0, d=c=>r2(c)-r1(c);
+          const both = champs.filter(c => cgS1[c] && cgS2[c]);
+          rising=both.reduce((a,b)=>d(a)>d(b)?a:b); falling=both.reduce((a,b)=>d(a)<d(b)?a:b);
+          rDelta=d(rising); fDelta=d(falling);
+          rCtx=`${r1(rising).toFixed(1)}% → ${r2(rising).toFixed(1)}% (S1 → S2)`;
+          fCtx=`${r1(falling).toFixed(1)}% → ${r2(falling).toFixed(1)}% (S1 → S2)`;
+          rCat='Largest Pick Rate Increase'; fCat='Largest Pick Rate Decrease';
+        } else {
+          const first=patches[0], last=patches[patches.length-1];
+          const fDisp=first.replace(/\.0(\d)$/,'.$1'), lDisp=last.replace(/\.0(\d)$/,'.$1');
+          const fTot=patchIdx[first]?._total||0, lTot=patchIdx[last]?._total||0;
+          const rF=c=>fTot?(patchIdx[first]?.[c]||0)/fTot*100:0;
+          const rL=c=>lTot?(patchIdx[last]?.[c]||0)/lTot*100:0;
+          const d=c=>rL(c)-rF(c);
+          const pool=(champs.filter(c=>patchIdx[first]?.[c]&&patchIdx[last]?.[c])).length
+            ? champs.filter(c=>patchIdx[first]?.[c]&&patchIdx[last]?.[c]) : champs;
+          rising=pool.reduce((a,b)=>d(a)>d(b)?a:b); falling=pool.reduce((a,b)=>d(a)<d(b)?a:b);
+          rDelta=d(rising); fDelta=d(falling);
+          rCtx=`${rF(rising).toFixed(1)}% → ${rL(rising).toFixed(1)}% (${fDisp} → ${lDisp})`;
+          fCtx=`${rF(falling).toFixed(1)}% → ${rL(falling).toFixed(1)}% (${fDisp} → ${lDisp})`;
+          rCat=`Largest Pick Rate Increase (${fDisp} → ${lDisp})`;
+          fCat=`Largest Pick Rate Decrease (${fDisp} → ${lDisp})`;
+        }
+
+        const patchCount       = patches.filter(p => patchIdx[p]).length;
+        const uniqueChampCount = champs.length;
+
+        // Regional top picks computation ——————————————————————————
+        const regionData = {};
+        REGIONS.forEach(region => {
+          const rows = presence.filter(r => r.league === region && pSet.has(r.patch));
+          if (!rows.length) return;
+          const rpg = {}; rows.forEach(r => { rpg[r.patch] = r.patch_games; });
+          const rTotal = Object.values(rpg).reduce((a,b)=>a+b, 0);
+          const rPicks = {}; rows.forEach(r => { rPicks[r.champion]=(rPicks[r.champion]||0)+r.games; });
+          const top  = Object.keys(rPicks).reduce((a,b) => rPicks[a]>rPicks[b]?a:b);
+          regionData[region] = { top, rate: rTotal ? rPicks[top]/rTotal*100 : 0 };
+        });
+
+        // Always update _lastStats before DOM work — DOMContentLoaded reads
+        // this value for the divider-reveal countUp on first load.
+        _lastStats = { regions: REGIONS.length, patches: patchCount,
+                       games: totalGames, champions: uniqueChampCount };
+
+        // DOM update — called directly (first render) or via setTimeout (filter change).
+        // animateStats: true = countUp stats; false = entrance animation handles them.
+        function _applyDOM(animateStats) {
+          if (animateStats) {
+            countUp('stat-patches',   patchCount,       0, motion.slow);
+            countUp('stat-games',     totalGames,       0, motion.slow);
+            countUp('stat-champions', uniqueChampCount, 0, motion.slow);
+          }
+          console.log(`[Storyline][${mode}] ${totalGames} games | ${REGIONS.length} regions | ${patchCount} patches | ${uniqueChampCount} champions`);
+
+          // Story cards
+          fillCard('popular', popular, `${pickRate(popular).toFixed(2)}%`, 'avg pick rate');
+          if (threat) {
+            fillCard('threat', threat, `${banRate(threat).toFixed(2)}%`, 'avg ban rate');
+          } else {
+            const card = document.querySelector('.story-card[data-cat="threat"]');
+            const nameEl = card.querySelector('.card-champ-name');
+            nameEl.textContent = 'N/A'; nameEl.classList.remove('placeholder-msg');
+            card.querySelector('.card-stat-pct').textContent = '—';
+            card.querySelector('.card-stat').textContent = 'no ban data';
+          }
+          document.querySelector('.story-card[data-cat="rising"] .card-category').textContent  = rCat;
+          document.querySelector('.story-card[data-cat="falling"] .card-category').textContent = fCat;
+          fillCard('rising',  rising,  `${rDelta>=0?'+':''}${rDelta.toFixed(2)}pp`, rCtx);
+          fillCard('falling', falling, `${fDelta.toFixed(2)}pp`, fCtx);
+
+          // Regional top picks
+          Object.entries(regionData).forEach(([region, {top, rate}]) => {
+            const card = document.querySelector(`.region-card[data-region="${R_ATTR[region]}"]`);
+            if (!card) return;
+            setIcon(card.querySelector('.region-icon-slot'), top);
+            const nameEl = card.querySelector('.region-champ-name');
+            nameEl.textContent = champLabel(top); nameEl.classList.remove('placeholder-msg');
+            card.querySelector('.region-stat-pct').textContent   = `${rate.toFixed(2)}%`;
+            card.querySelector('.region-champ-stat').textContent = 'avg pick rate';
+            console.log(`[Storyline][${region}] top pick: ${top} (${rate.toFixed(2)}%)`);
+          });
+        }
+
+        // Transition orchestration ————————————————————————————————
+        if (_firstRender) {
+          _firstRender = false;
+          _applyDOM(false);  // entrance animation handles stats via divider reveal
+        } else {
+          // Filter change:
+          //   fade-OUT: outer cards first → collapses to center (mirrors divider retract)
+          //   fade-IN:  center cards first → pulses outward (mirrors divider burst)
+          const sCards = [...document.querySelectorAll('.story-card')];
+          const rCards = [...document.querySelectorAll('.region-card')];
+          const sDist  = i => Math.abs(i - 1.5); // 4 cards, centre = 1.5
+          const rDist  = i => Math.abs(i - 2);   // 5 cards, centre = 2
+
+          // Fade out — outer first (invert: smaller delay for larger distance)
+          sCards.forEach((c, i) => d3.select(c)
+            .transition().delay((1.5 - sDist(i)) * 55).duration(motion.fast)
+            .ease(motion.easePrimary).style('opacity', 0));
+          rCards.forEach((c, i) => d3.select(c)
+            .transition().delay((2 - rDist(i)) * 45).duration(motion.fast)
+            .ease(motion.easePrimary).style('opacity', 0));
+
+          // Wait for all fade-outs to finish (fast + max delay + buffer)
+          setTimeout(() => {
+            _applyDOM(true);
+
+            // Fade in — center first (pulse outward)
+            sCards.forEach((c, i) => d3.select(c)
+              .transition().delay(sDist(i) * 120).duration(motion.medium)
+              .ease(motion.easePrimary).style('opacity', 1));
+            rCards.forEach((c, i) => d3.select(c)
+              .transition().delay(rDist(i) * 110).duration(motion.medium)
+              .ease(motion.easePrimary).style('opacity', 1));
+
+          }, motion.fast + 95); // fast(180) + max outer-delay(90) + buffer(5) ≈ 275ms
+        }
+      }
+
+      // ── Initial render + filter wiring ────────────────────────────
+      render('all');
+      document.querySelectorAll('.split-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.split-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          // Re-trigger divider collapse → reopen with hextech flair on every filter change
+          document.querySelectorAll('.divider').forEach(divEl => {
+            divEl.classList.remove('div-active');
+            void divEl.offsetWidth; // force reflow so CSS animation restarts from scratch
+            divEl.classList.add('div-active');
+          });
+          render(btn.dataset.mode);
+        });
+      });
+    }
+
+    /* ──────────────────────────────────────────────────────── */
+
+    document.addEventListener('DOMContentLoaded', () => {
+
+      /* ── CREATE FRAMES ────────────────────────────────────────── */
+      const headerFrame = new HextechFrame(document.querySelector('.header'), {
+        cs: 16, ci: 5, innerBorder: true,
+      });
+
+      const statFrames = [];
+      document.querySelectorAll('.scope-stat').forEach(el => {
+        statFrames.push(new HextechFrame(el, { cs: 8, ci: 3, innerBorder: true }));
+      });
+
+      const cardFrames = [];
+      document.querySelectorAll('.story-card').forEach(el => {
+        cardFrames.push(new HextechFrame(el, { cs: 14, ci: 4, innerBorder: true }));
+      });
+
+      const REGION_COLORS = {
+        LCK:'#5dade2', LPL:'#c0392b', LEC:'#8e44ad', LTAN:'#e67e22', LCP:'#27ae60',
+      };
+      const regionFrames = [];
+      document.querySelectorAll('.region-card').forEach(el => {
+        const rc = REGION_COLORS[el.dataset.region] || '#d4a964';
+        regionFrames.push(new HextechFrame(el, { cs:10, ci:3, leftStroke:rc, rightStroke:rc }));
+      });
+
+      /* ══════════════════════════════════════════════════════════
+         ENTRANCE SEQUENCE — motion.md staged reveal
+         frame → glow → structural lines → content → data → idle
+
+         Divider 1 is the activation moment: lines collapse/reopen
+         with Hextech flair, triggering the games + champions count-up.
+         Regions (5) and patches show immediately — they never change.
+      ══════════════════════════════════════════════════════════ */
+
+      // Regions + patches show immediately (fixed, no animation needed)
+      document.getElementById('stat-regions').textContent   = _lastStats.regions;
+      document.getElementById('stat-patches').textContent   = _lastStats.patches;
+      // Games + champions start at 0; revealed by divider activation
+      document.getElementById('stat-games').textContent     = '0';
+      document.getElementById('stat-champions').textContent = '0';
+
+      // Elements to hide initially
+      const storyCards   = document.querySelectorAll('.story-card');
+      const regionCards  = document.querySelectorAll('.region-card');
+      const secLabels    = document.querySelectorAll('.sec-label');
+      const dividers     = document.querySelectorAll('.divider');
+      const navFooter    = document.querySelector('.nav-footer');
+      const splitFilter  = document.querySelector('.split-filter');
+      const dataScopeBox = document.querySelector('.data-scope-wrap') || document.querySelector('.data-scope');
+      const headerLeft   = document.querySelector('.header-left');
+
+      [headerLeft, splitFilter, dataScopeBox, navFooter].forEach(el => {
+        if (el) el.style.opacity = '0';
+      });
+      // Story/region cards and labels hidden; dividers hidden via CSS (contracted lines + gem opacity:0)
+      [...storyCards, ...regionCards, ...secLabels].forEach(el => {
+        el.style.opacity = '0';
+      });
+
+      /* ── Divider activation helper ────────────────────────────
+         Adds .div-active after `delay` ms. CSS handles the full
+         collapse → burst → expand sequence on ::before/::after.
+         `onExpand` fires when lines are mid-expansion (~400 ms in). */
+      function activateDivider(el, delay, onExpand) {
+        setTimeout(() => {
+          el.classList.add('div-active');
+          if (onExpand) setTimeout(onExpand, 400);
+        }, delay);
+      }
+
+      /* ── t=0   : Page fades from black ──────────────────────── */
+      fadeIn(document.querySelector('.page'), 0, motion.fast * 2);
+
+      /* ── t=60  : Header frame traces ────────────────────────── */
+      headerFrame.animateEntrance(60, 600);
+
+      /* ── t=350 : Header left content slides up ──────────────── */
+      slideUp(headerLeft, 350, motion.medium);
+
+      /* ── t=450 : Filter + scope boxes fade in ───────────────── */
+      fadeIn(splitFilter,  450, motion.medium);
+      fadeIn(dataScopeBox, 500, motion.medium);
+
+      /* ── t=450 : Scope stat frames trace ────────────────────── */
+      statFrames.forEach((f, i) => f.animateEntrance(450 + i * 40, 400));
+
+      /* ── t=580 : DIVIDER 1 activates ─────────────────────────
+         Gem pulses → lines flash partial → collapse → burst open.
+         When lines are mid-expansion, games + champions count up:
+         the divider "activates" the data display.                 */
+      activateDivider(dividers[0], 580, () => {
+        countUp('stat-games',     _lastStats.games,     0, motion.slow);
+        countUp('stat-champions', _lastStats.champions, 0, motion.slow);
+      });
+
+      /* ── t=760 : "Storyline" label fades in ────────────────── */
+      fadeIn(secLabels[0], 760, motion.fast);
+
+      /* ── t=840+ : Story cards pulse outward from center ─────────
+         4 cards, center between indices 1 and 2 (mid = 1.5).
+         Distance 0.5 → cards 1,2 appear first; distance 1.5 → cards 0,3 last. */
+      storyCards.forEach((card, i) => {
+        const t = 840 + Math.abs(i - 1.5) * 150;
+        cardFrames[i].animateEntrance(t, 500);
+        fadeIn(card, t + 80, motion.medium);
+      });
+
+      /* ── t=1090 : DIVIDER 2 activates ───────────────────────── */
+      activateDivider(dividers[1], 1090);
+
+      /* ── t=1260 : "Top Picks" label ─────────────────────────── */
+      fadeIn(secLabels[1], 1260, motion.fast);
+
+      /* ── t=1360+ : Region cards pulse outward from center ────────
+         5 cards, center at index 2.
+         Distance 0 → card 2 first; distance 1 → cards 1,3; distance 2 → cards 0,4. */
+      regionCards.forEach((card, i) => {
+        const t = 1360 + Math.abs(i - 2) * 110;
+        regionFrames[i].animateEntrance(t, 400);
+        fadeIn(card, t + 60, motion.medium);
+      });
+
+      /* ── t=1880 : Nav footer fades in ───────────────────────── */
+      fadeIn(navFooter, 1880, motion.medium);
+
+    });
+  </script>
+</body>
+</html>

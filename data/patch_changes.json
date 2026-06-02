@@ -1,0 +1,676 @@
+{
+  "15.7": {
+    "Aurora": {
+      "type": "change",
+      "changes": [
+        "AuroraW description changed (text only)"
+      ]
+    },
+    "Darius": {
+      "type": "nerf",
+      "changes": [
+        "armor decreased: 39 \u2192 37"
+      ]
+    },
+    "Graves": {
+      "type": "nerf",
+      "changes": [
+        "GravesQLineSpell values changed"
+      ]
+    },
+    "Gwen": {
+      "type": "nerf",
+      "changes": [
+        "hp decreased: 650 \u2192 620",
+        "armor decreased: 39 \u2192 36"
+      ]
+    },
+    "Naafiri": {
+      "type": "nerf",
+      "changes": [
+        "hp decreased: 635 \u2192 610",
+        "armor decreased: 30 \u2192 28",
+        "hpregen decreased: 9 \u2192 7.5",
+        "hpregenperlevel decreased: 0.9 \u2192 0.7",
+        "attackdamage decreased: 57 \u2192 55"
+      ]
+    },
+    "Neeko": {
+      "type": "change",
+      "changes": [
+        "NeekoW description changed (text only)",
+        "NeekoR description changed (text only)"
+      ]
+    },
+    "Warwick": {
+      "type": "buff",
+      "changes": [
+        "WarwickW values changed"
+      ]
+    },
+    "Yone": {
+      "type": "change",
+      "changes": [
+        "YoneQ description changed (text only)"
+      ]
+    },
+    "Yorick": {
+      "type": "nerf",
+      "changes": [
+        "armorperlevel decreased: 5.2 \u2192 4.5",
+        "YorickE description changed (text only)"
+      ]
+    }
+  },
+  "15.8": {
+    "Ahri": {
+      "type": "nerf",
+      "changes": [
+        "armorperlevel decreased: 4.7 \u2192 4.2"
+      ]
+    },
+    "Annie": {
+      "type": "nerf",
+      "changes": [
+        "hpperlevel decreased: 102 \u2192 96"
+      ]
+    },
+    "Lulu": {
+      "type": "nerf",
+      "changes": [
+        "hp decreased: 595 \u2192 565"
+      ]
+    },
+    "Mel": {
+      "type": "buff",
+      "changes": [
+        "hp increased: 600 \u2192 630"
+      ]
+    }
+  },
+  "15.9": {
+    "Gragas": {
+      "type": "change",
+      "changes": [
+        "GragasW description changed (text only)"
+      ]
+    },
+    "Gwen": {
+      "type": "nerf",
+      "changes": [
+        "armorperlevel decreased: 5.2 \u2192 4.9"
+      ]
+    },
+    "Kalista": {
+      "type": "change",
+      "changes": [
+        "hp decreased: 600 \u2192 580",
+        "attackdamage decreased: 59 \u2192 57",
+        "attackdamageperlevel increased: 3.25 \u2192 4"
+      ]
+    },
+    "Naafiri": {
+      "type": "change",
+      "changes": [
+        "NaafiriQ description changed (text only)"
+      ]
+    },
+    "Sona": {
+      "type": "change",
+      "changes": [
+        "SonaR description changed (text only)"
+      ]
+    },
+    "Yorick": {
+      "type": "change",
+      "changes": [
+        "YorickQ description changed (text only)",
+        "YorickE description changed (text only)"
+      ]
+    }
+  },
+  "15.10": {
+    "Chogath": {
+      "type": "buff",
+      "changes": [
+        "attackspeed increased: 0.625 \u2192 0.658"
+      ]
+    },
+    "Evelynn": {
+      "type": "change",
+      "changes": [
+        "EvelynnQ description changed (text only)"
+      ]
+    },
+    "Kayn": {
+      "type": "nerf",
+      "changes": [
+        "hpperlevel decreased: 109 \u2192 103"
+      ]
+    },
+    "Lulu": {
+      "type": "nerf",
+      "changes": [
+        "armorperlevel decreased: 4.9 \u2192 4.6"
+      ]
+    },
+    "XinZhao": {
+      "type": "nerf",
+      "changes": [
+        "armorperlevel decreased: 5 \u2192 4.4"
+      ]
+    }
+  },
+  "15.11": {
+    "Annie": {
+      "type": "change",
+      "changes": [
+        "armor increased: 19 \u2192 23",
+        "armorperlevel decreased: 4.7 \u2192 4"
+      ]
+    },
+    "Chogath": {
+      "type": "nerf",
+      "changes": [
+        "armorperlevel decreased: 5 \u2192 4.5"
+      ]
+    },
+    "Garen": {
+      "type": "change",
+      "changes": [
+        "GarenW description changed (text only)"
+      ]
+    },
+    "Kassadin": {
+      "type": "buff",
+      "changes": [
+        "armor increased: 19 \u2192 21"
+      ]
+    },
+    "Smolder": {
+      "type": "nerf",
+      "changes": [
+        "armor decreased: 26 \u2192 24",
+        "hpregen decreased: 4.5 \u2192 3.75"
+      ]
+    }
+  },
+  "15.13": {
+    "Aphelios": {
+      "type": "buff",
+      "changes": [
+        "attackspeed increased: 0.64 \u2192 0.665"
+      ]
+    },
+    "Aurora": {
+      "type": "buff",
+      "changes": [
+        "spellblock increased: 30 \u2192 32"
+      ]
+    },
+    "Azir": {
+      "type": "nerf",
+      "changes": [
+        "movespeed decreased: 335 \u2192 330",
+        "attackspeedperlevel decreased: 6 \u2192 5.5"
+      ]
+    },
+    "Bard": {
+      "type": "buff",
+      "changes": [
+        "movespeed increased: 330 \u2192 335"
+      ]
+    },
+    "Gwen": {
+      "type": "nerf",
+      "changes": [
+        "hp decreased: 620 \u2192 600"
+      ]
+    },
+    "Kalista": {
+      "type": "nerf",
+      "changes": [
+        "hp decreased: 580 \u2192 560"
+      ]
+    },
+    "Neeko": {
+      "type": "change",
+      "changes": [
+        "NeekoE description changed (text only)"
+      ]
+    },
+    "Rammus": {
+      "type": "change",
+      "changes": [
+        "hpperlevel increased: 94 \u2192 100",
+        "armor decreased: 40 \u2192 35",
+        "armorperlevel decreased: 5.5 \u2192 4.5",
+        "attackdamage increased: 55 \u2192 65",
+        "attackspeed increased: 0.656 \u2192 0.7",
+        "DefensiveBallCurl description changed (text only)",
+        "PuncturingTaunt description changed (text only)"
+      ]
+    },
+    "Taliyah": {
+      "type": "nerf",
+      "changes": [
+        "spellblock decreased: 30 \u2192 28"
+      ]
+    },
+    "Varus": {
+      "type": "nerf",
+      "changes": [
+        "armor decreased: 27 \u2192 24"
+      ]
+    },
+    "Yorick": {
+      "type": "nerf",
+      "changes": [
+        "armor decreased: 39 \u2192 36"
+      ]
+    }
+  },
+  "15.14": {
+    "Azir": {
+      "type": "buff",
+      "changes": [
+        "hp increased: 550 \u2192 575"
+      ]
+    },
+    "Braum": {
+      "type": "nerf",
+      "changes": [
+        "armor decreased: 47 \u2192 42"
+      ]
+    },
+    "Briar": {
+      "type": "nerf",
+      "changes": [
+        "attackdamageperlevel decreased: 3 \u2192 2.5"
+      ]
+    },
+    "LeeSin": {
+      "type": "nerf",
+      "changes": [
+        "attackdamage decreased: 69 \u2192 66"
+      ]
+    },
+    "Sett": {
+      "type": "nerf",
+      "changes": [
+        "armorperlevel decreased: 5.2 \u2192 4.7"
+      ]
+    },
+    "Yasuo": {
+      "type": "nerf",
+      "changes": [
+        "attackdamageperlevel decreased: 3 \u2192 2.5"
+      ]
+    }
+  },
+  "15.15": {
+    "Alistar": {
+      "type": "nerf",
+      "changes": [
+        "armor decreased: 47 \u2192 40"
+      ]
+    },
+    "Braum": {
+      "type": "nerf",
+      "changes": [
+        "armor decreased: 42 \u2192 35",
+        "armorperlevel decreased: 5.2 \u2192 5"
+      ]
+    },
+    "Irelia": {
+      "type": "nerf",
+      "changes": [
+        "hpregen decreased: 6 \u2192 3.5"
+      ]
+    },
+    "Nilah": {
+      "type": "change",
+      "changes": [
+        "attackdamage increased: 58 \u2192 60",
+        "attackspeedperlevel decreased: 3 \u2192 2.25"
+      ]
+    },
+    "RekSai": {
+      "type": "nerf",
+      "changes": [
+        "armor decreased: 36 \u2192 35",
+        "armorperlevel decreased: 4.95 \u2192 4.5",
+        "RekSaiR description changed (text only)"
+      ]
+    }
+  },
+  "15.16": {
+    "Azir": {
+      "type": "change",
+      "changes": [
+        "AzirW description changed (text only)"
+      ]
+    },
+    "JarvanIV": {
+      "type": "nerf",
+      "changes": [
+        "armorperlevel decreased: 5.2 \u2192 4.6"
+      ]
+    },
+    "Kalista": {
+      "type": "buff",
+      "changes": [
+        "attackdamageperlevel increased: 4 \u2192 4.25"
+      ]
+    },
+    "Nocturne": {
+      "type": "nerf",
+      "changes": [
+        "armorperlevel decreased: 4.7 \u2192 4.2"
+      ]
+    },
+    "RekSai": {
+      "type": "buff",
+      "changes": [
+        "attackdamage increased: 58 \u2192 62",
+        "RekSaiE description changed (text only)"
+      ]
+    },
+    "Viego": {
+      "type": "nerf",
+      "changes": [
+        "attackspeedperlevel decreased: 2.5 \u2192 2.25"
+      ]
+    },
+    "Warwick": {
+      "type": "buff",
+      "changes": [
+        "attackdamage increased: 60 \u2192 65"
+      ]
+    },
+    "XinZhao": {
+      "type": "nerf",
+      "changes": [
+        "hp decreased: 640 \u2192 620"
+      ]
+    }
+  },
+  "15.17": {
+    "Gwen": {
+      "type": "change",
+      "changes": [
+        "armor decreased: 36 \u2192 33",
+        "attackspeedperlevel increased: 2.25 \u2192 2.5"
+      ]
+    },
+    "MasterYi": {
+      "type": "nerf",
+      "changes": [
+        "hp decreased: 669 \u2192 655"
+      ]
+    },
+    "MissFortune": {
+      "type": "buff",
+      "changes": [
+        "attackdamage increased: 53 \u2192 55"
+      ]
+    },
+    "Senna": {
+      "type": "buff",
+      "changes": [
+        "attackspeedperlevel increased: 2 \u2192 3"
+      ]
+    },
+    "XinZhao": {
+      "type": "change",
+      "changes": [
+        "XinZhaoE description changed (text only)",
+        "XinZhaoR description changed (text only)"
+      ]
+    }
+  },
+  "15.21": {
+    "Ashe": {
+      "type": "buff",
+      "changes": [
+        "attackdamageperlevel increased: 2.95 \u2192 3.45"
+      ]
+    },
+    "Azir": {
+      "type": "nerf",
+      "changes": [
+        "attackspeedperlevel decreased: 5.5 \u2192 5"
+      ]
+    },
+    "Brand": {
+      "type": "change",
+      "changes": [
+        "BrandQ description changed (text only)"
+      ]
+    },
+    "Caitlyn": {
+      "type": "buff",
+      "changes": [
+        "attackdamage increased: 60 \u2192 62"
+      ]
+    },
+    "Camille": {
+      "type": "nerf",
+      "changes": [
+        "armorperlevel decreased: 5 \u2192 4.5"
+      ]
+    },
+    "Cassiopeia": {
+      "type": "buff",
+      "changes": [
+        "mp increased: 400 \u2192 450"
+      ]
+    },
+    "DrMundo": {
+      "type": "buff",
+      "changes": [
+        "armorperlevel increased: 3.7 \u2192 4.5"
+      ]
+    },
+    "Ezreal": {
+      "type": "buff",
+      "changes": [
+        "attackdamageperlevel increased: 2.75 \u2192 3.25"
+      ]
+    },
+    "Graves": {
+      "type": "nerf",
+      "changes": [
+        "spellblock decreased: 32 \u2192 30",
+        "spellblockperlevel decreased: 2.05 \u2192 1.3",
+        "GravesMove description changed (text only)"
+      ]
+    },
+    "Gwen": {
+      "type": "change",
+      "changes": [
+        "hp increased: 600 \u2192 620",
+        "hpperlevel increased: 110 \u2192 115",
+        "armor increased: 33 \u2192 39",
+        "attackspeedperlevel decreased: 2.5 \u2192 2.25"
+      ]
+    },
+    "Jax": {
+      "type": "nerf",
+      "changes": [
+        "hp decreased: 665 \u2192 650"
+      ]
+    },
+    "Kalista": {
+      "type": "buff",
+      "changes": [
+        "attackdamageperlevel increased: 4.25 \u2192 4.75"
+      ]
+    },
+    "Katarina": {
+      "type": "buff",
+      "changes": [
+        "armor increased: 28 \u2192 32"
+      ]
+    },
+    "LeeSin": {
+      "type": "nerf",
+      "changes": [
+        "armorperlevel decreased: 4.9 \u2192 4.5"
+      ]
+    },
+    "Malphite": {
+      "type": "buff",
+      "changes": [
+        "armor increased: 37 \u2192 40"
+      ]
+    },
+    "Morgana": {
+      "type": "nerf",
+      "changes": [
+        "armorperlevel decreased: 5 \u2192 4.2"
+      ]
+    },
+    "Qiyana": {
+      "type": "nerf",
+      "changes": [
+        "hpperlevel decreased: 124 \u2192 121",
+        "armorperlevel decreased: 4.7 \u2192 4.5",
+        "attackdamage decreased: 66 \u2192 64"
+      ]
+    },
+    "Senna": {
+      "type": "nerf",
+      "changes": [
+        "attackspeedperlevel decreased: 3 \u2192 2.6"
+      ]
+    },
+    "Seraphine": {
+      "type": "buff",
+      "changes": [
+        "hpperlevel increased: 90 \u2192 95",
+        "mpperlevel increased: 25 \u2192 40"
+      ]
+    },
+    "Syndra": {
+      "type": "nerf",
+      "changes": [
+        "hpperlevel decreased: 104 \u2192 100",
+        "armorperlevel decreased: 4.6 \u2192 4"
+      ]
+    },
+    "Warwick": {
+      "type": "nerf",
+      "changes": [
+        "attackdamageperlevel decreased: 2.75 \u2192 2.5",
+        "attackspeedperlevel decreased: 2.3 \u2192 2"
+      ]
+    },
+    "Yone": {
+      "type": "buff",
+      "changes": [
+        "attackdamage increased: 60 \u2192 62"
+      ]
+    }
+  },
+  "15.22": {
+    "Akshan": {
+      "type": "nerf",
+      "changes": [
+        "hp decreased: 630 \u2192 610"
+      ]
+    },
+    "AurelionSol": {
+      "type": "buff",
+      "changes": [
+        "movespeed increased: 335 \u2192 340"
+      ]
+    },
+    "Leblanc": {
+      "type": "nerf",
+      "changes": [
+        "hpperlevel decreased: 111 \u2192 108",
+        "armorperlevel decreased: 4.7 \u2192 4.2"
+      ]
+    },
+    "Skarner": {
+      "type": "buff",
+      "changes": [
+        "attackdamageperlevel increased: 3 \u2192 4"
+      ]
+    },
+    "Volibear": {
+      "type": "buff",
+      "changes": [
+        "armor increased: 31 \u2192 35",
+        "attackdamage increased: 60 \u2192 62"
+      ]
+    }
+  },
+  "15.23": {
+    "Fizz": {
+      "type": "buff",
+      "changes": [
+        "armor increased: 22 \u2192 26"
+      ]
+    },
+    "Jhin": {
+      "type": "buff",
+      "changes": [
+        "attackdamage increased: 59 \u2192 61"
+      ]
+    },
+    "Kaisa": {
+      "type": "nerf",
+      "changes": [
+        "armor decreased: 27 \u2192 25"
+      ]
+    },
+    "Skarner": {
+      "type": "buff",
+      "changes": [
+        "attackdamageperlevel increased: 4 \u2192 5"
+      ]
+    },
+    "Tristana": {
+      "type": "buff",
+      "changes": [
+        "attackdamageperlevel increased: 2.5 \u2192 2.9"
+      ]
+    },
+    "Vladimir": {
+      "type": "nerf",
+      "changes": [
+        "hp decreased: 607 \u2192 600",
+        "armor decreased: 27 \u2192 24"
+      ]
+    },
+    "Volibear": {
+      "type": "buff",
+      "changes": [
+        "attackdamage increased: 62 \u2192 65"
+      ]
+    }
+  },
+  "15.24": {
+    "Braum": {
+      "type": "buff",
+      "changes": [
+        "hp increased: 610 \u2192 630"
+      ]
+    },
+    "MasterYi": {
+      "type": "nerf",
+      "changes": [
+        "hp decreased: 655 \u2192 640",
+        "attackdamageperlevel decreased: 2.8 \u2192 2.5"
+      ]
+    },
+    "Nasus": {
+      "type": "buff",
+      "changes": [
+        "hp increased: 631 \u2192 650"
+      ]
+    }
+  }
+}

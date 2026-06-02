@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reading the Rift — Usability Test</title>
+  <style>
+    @font-face {
+      font-family: 'BeaufortForLoL';
+      src: url('assets/fonts/BeaufortForLoL-OTF/BeaufortforLOL-Bold.otf') format('opentype');
+      font-weight: 700; font-style: normal;
+    }
+    @font-face {
+      font-family: 'BeaufortForLoL';
+      src: url('assets/fonts/BeaufortForLoL-OTF/BeaufortforLOL-Medium.otf') format('opentype');
+      font-weight: 600; font-style: normal;
+    }
+    @font-face {
+      font-family: 'Spiegel';
+      src: url('assets/fonts/Spiegel-TTF/Spiegel_TT_Regular.ttf') format('truetype');
+      font-weight: 400; font-style: normal;
+    }
+    @font-face {
+      font-family: 'Spiegel';
+      src: url('assets/fonts/Spiegel-TTF/Spiegel_TT_SemiBold.ttf') format('truetype');
+      font-weight: 600; font-style: normal;
+    }
+    @font-face {
+      font-family: 'Spiegel';
+      src: url('assets/fonts/Spiegel-TTF/Spiegel_TT_Bold.ttf') format('truetype');
+      font-weight: 700; font-style: normal;
+    }
+
+    :root {
+      --gold-lightest: #f3e2d2;
+      --gold-light:    #cebf86;
+      --gold-mid:      #d4a964;
+      --gold-dark:     #7e5915;
+      --gold-darkest:  #493503;
+      --hextech-lightest: #c3fbfc;
+      --hextech-light:    #01ccb9;
+      --hextech-mid:      #009baf;
+      --hextech-dark:     #01303a;
+      --hextech-darkest:  #071224;
+      --dark-lightest: #6c6c64;
+      --dark-light:    #444547;
+      --dark-mid:      #2a2e37;
+      --dark-dark:     #1d2730;
+      --dark-darkest:  #04131a;
+      --lcp: #27ae60;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%; min-height: 100vh;
+      background: var(--dark-darkest);
+      color: var(--gold-lightest);
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px; font-weight: 400;
+    }
+
+    .corner-bracket {
+      position: absolute;
+      width: 12px; height: 12px;
+      border-color: var(--gold-mid);
+      border-style: solid;
+      pointer-events: none;
+    }
+    .corner-bracket.tl { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+    .corner-bracket.tr { top: -1px; right: -1px; border-width: 2px 2px 0 0; }
+    .corner-bracket.bl { bottom: -1px; left: -1px; border-width: 0 0 2px 2px; }
+    .corner-bracket.br { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+    .divider {
+      display: flex; align-items: center; gap: 8px;
+      margin: 24px 0;
+    }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--dark-light); }
+    .divider-diamond { width: 6px; height: 6px; background: var(--dark-light); transform: rotate(45deg); flex-shrink: 0; }
+
+    .page {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 36px 24px 64px;
+    }
+
+    .page-header { margin-bottom: 32px; }
+    .title {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 28px; font-weight: 700;
+      text-transform: uppercase;
+      color: var(--gold-mid);
+      letter-spacing: 0.04em; line-height: 1;
+    }
+    .subtitle {
+      font-size: 14px; font-weight: 400;
+      color: var(--dark-lightest);
+      margin-top: 6px;
+    }
+
+    .scenario-banner {
+      display: flex; align-items: baseline; gap: 10px;
+      padding: 12px 16px;
+      background: var(--hextech-darkest);
+      border: 1px solid var(--hextech-dark);
+      margin-bottom: 28px;
+    }
+    .scenario-label {
+      font-size: 10px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.12em;
+      color: var(--hextech-mid);
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .scenario-text {
+      font-size: 13px; font-weight: 400;
+      color: var(--hextech-lightest);
+      line-height: 1.5;
+    }
+
+    .progress-wrap { margin-bottom: 28px; }
+    .progress-meta {
+      display: flex; justify-content: space-between;
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--dark-lightest); margin-bottom: 6px;
+    }
+    .progress-bar-bg { background: var(--dark-mid); border: 1px solid var(--gold-darkest); height: 3px; }
+    .progress-bar-fill { height: 100%; background: var(--gold-mid); transition: width 0.4s ease; }
+
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    .card {
+      background: var(--dark-dark);
+      border: 1px solid var(--gold-dark);
+      padding: 28px 28px 28px;
+      position: relative;
+    }
+
+    .task-eyebrow {
+      font-size: 11px; font-weight: 400;
+      text-transform: uppercase; letter-spacing: 0.12em;
+      color: var(--hextech-mid);
+      margin-bottom: 6px;
+    }
+    .task-title {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 22px; font-weight: 700;
+      text-transform: uppercase;
+      color: var(--gold-mid);
+      letter-spacing: 0.03em;
+      margin-bottom: 16px;
+    }
+    .task-context {
+      font-size: 14px; font-weight: 400;
+      color: var(--gold-lightest);
+      line-height: 1.75;
+      margin-bottom: 8px;
+    }
+
+    .think-aloud {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 12px; font-weight: 400;
+      color: var(--hextech-mid);
+      font-style: italic;
+      margin-bottom: 24px;
+    }
+    .think-aloud::before {
+      content: '';
+      display: inline-block;
+      width: 4px; height: 4px;
+      background: var(--hextech-mid);
+      transform: rotate(45deg);
+      flex-shrink: 0;
+    }
+
+    .questions { display: flex; flex-direction: column; gap: 20px; }
+    .question-text {
+      font-size: 14px; font-weight: 600;
+      color: var(--gold-lightest);
+      line-height: 1.55;
+      margin-bottom: 10px;
+      display: flex; gap: 10px; align-items: flex-start;
+    }
+    .q-num {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 11px; font-weight: 700;
+      color: var(--gold-dark);
+      letter-spacing: 0.08em;
+      padding-top: 2px;
+      flex-shrink: 0; min-width: 18px;
+    }
+    .answer-field {
+      width: 100%;
+      background: var(--dark-mid);
+      border: 1px solid var(--gold-darkest);
+      border-bottom-color: var(--gold-dark);
+      color: var(--gold-lightest);
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px; font-weight: 400;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.15s;
+      resize: none;
+      height: 42px;
+      line-height: 1.5;
+      overflow: hidden;
+    }
+    .answer-field:focus { border-color: var(--gold-mid); }
+    .answer-field::placeholder { color: var(--dark-lightest); font-style: italic; }
+
+    .btn-primary {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 13px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      padding: 11px 28px;
+      background: none;
+      border: 1px solid var(--gold-mid);
+      color: var(--gold-mid);
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .btn-primary:hover { background: var(--gold-mid); color: var(--dark-darkest); }
+
+    .btn-row { display: flex; justify-content: flex-end; margin-top: 28px; }
+
+    .intro-body {
+      font-size: 14px; line-height: 1.8;
+      color: var(--gold-lightest);
+    }
+    .intro-body p { margin-bottom: 14px; }
+    .intro-body p:last-child { margin-bottom: 0; }
+
+    /* done screen */
+    .done-icon {
+      width: 40px; height: 40px;
+      border: 2px solid var(--lcp);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 20px;
+    }
+    .done-icon svg { width: 20px; height: 20px; }
+    .done-message {
+      font-size: 14px; font-weight: 400;
+      color: var(--gold-lightest);
+      line-height: 1.75;
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <div class="page-header">
+    <div class="title">Reading the Rift</div>
+    <div class="subtitle">Usability Test · 2025 Worlds Pick-Ems</div>
+  </div>
+
+  <div class="scenario-banner" id="scenario-banner" style="display:none;">
+    <span class="scenario-label">Scenario</span>
+    <span class="scenario-text">It's the end of the 2025 professional season and Worlds pick-ems are open — use the dashboard to research your champion and team predictions.</span>
+  </div>
+
+  <div class="progress-wrap" id="progress-wrap" style="display:none;">
+    <div class="progress-meta">
+      <span id="progress-text">Task 1 of 3</span>
+      <span id="progress-pct">33%</span>
+    </div>
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="progress-fill" style="width:33%;"></div>
+    </div>
+  </div>
+
+
+  <!-- INTRO -->
+  <div class="screen active" id="screen-intro">
+    <div class="card">
+      <div class="corner-bracket tl"></div><div class="corner-bracket tr"></div>
+      <div class="corner-bracket bl"></div><div class="corner-bracket br"></div>
+
+      <div class="task-eyebrow">Welcome</div>
+      <div class="task-title">Before You Begin</div>
+
+      <div class="intro-body">
+        <p>You will be given three short tasks to complete using the <strong style="color:var(--gold-mid)">Reading the Rift</strong> dashboard. Each task presents a few questions — explore the dashboard freely, then record your answers in the fields provided.</p>
+        <p>There are no right or wrong ways to navigate. Please think aloud as you work — say whatever is on your mind as you explore.</p>
+        <p style="font-size:13px; color:var(--gold-lightest);">
+          <strong style="color:var(--gold-mid);">Scenario:</strong> It's the end of the 2025 professional season and Worlds pick-ems are open — use the dashboard to research your champion and team predictions.
+        </p>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-primary" onclick="begin()">Begin</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- TASK 1 -->
+  <div class="screen" id="screen-task1">
+    <div class="card">
+      <div class="corner-bracket tl"></div><div class="corner-bracket tr"></div>
+      <div class="corner-bracket bl"></div><div class="corner-bracket br"></div>
+
+      <div class="task-eyebrow">Task 01 of 03</div>
+      <div class="task-title">Season Overview</div>
+      <div class="task-context">Review the dashboard and use what you find to answer the following questions.</div>
+      <div class="think-aloud">Please think aloud as you explore.</div>
+
+      <div class="questions">
+        <div>
+          <div class="question-text"><span class="q-num">1.</span><span>Which champion had the greatest increase in pick rate during Split 2?</span></div>
+          <textarea class="answer-field" id="a1q1" placeholder="Your answer…" rows="1" oninput="autoResize(this)"></textarea>
+        </div>
+        <div>
+          <div class="question-text"><span class="q-num">2.</span><span>Which champion recorded the highest ban rate across the full year?</span></div>
+          <textarea class="answer-field" id="a1q2" placeholder="Your answer…" rows="1" oninput="autoResize(this)"></textarea>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-primary" onclick="next(2)">Next Task →</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- TASK 2 -->
+  <div class="screen" id="screen-task2">
+    <div class="card">
+      <div class="corner-bracket tl"></div><div class="corner-bracket tr"></div>
+      <div class="corner-bracket bl"></div><div class="corner-bracket br"></div>
+
+      <div class="task-eyebrow">Task 02 of 03</div>
+      <div class="task-title">Regional Comparison</div>
+      <div class="task-context">You're interested in how different regions stack up against each other. Continue exploring and answer the following questions.</div>
+      <div class="think-aloud">Please think aloud as you explore.</div>
+
+      <div class="questions">
+        <div>
+          <div class="question-text"><span class="q-num">1.</span><span>Between LCK and LCP, which region has the higher win rate with Ahri?</span></div>
+          <textarea class="answer-field" id="a2q1" placeholder="Your answer…" rows="1" oninput="autoResize(this)"></textarea>
+        </div>
+        <div>
+          <div class="question-text"><span class="q-num">2.</span><span>Between the two regions, which exhibits a more aggressive early-game playstyle?</span></div>
+          <textarea class="answer-field" id="a2q2" placeholder="Your answer…" rows="1" oninput="autoResize(this)"></textarea>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-primary" onclick="next(3)">Next Task →</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- TASK 3 -->
+  <div class="screen" id="screen-task3">
+    <div class="card">
+      <div class="corner-bracket tl"></div><div class="corner-bracket tr"></div>
+      <div class="corner-bracket bl"></div><div class="corner-bracket br"></div>
+
+      <div class="task-eyebrow">Task 03 of 03</div>
+      <div class="task-title">Team &amp; Player Stats</div>
+      <div class="task-context">You've become interested in a few teams across the regions and want to compare some of their stats. Continue exploring and answer the following questions.</div>
+      <div class="think-aloud">Please think aloud as you explore.</div>
+
+      <div class="questions">
+        <div>
+          <div class="question-text"><span class="q-num">1.</span><span>Which champion was most frequently banned against Movistar KOI's jungler?</span></div>
+          <textarea class="answer-field" id="a3q1" placeholder="Your answer…" rows="1" oninput="autoResize(this)"></textarea>
+        </div>
+        <div>
+          <div class="question-text"><span class="q-num">2.</span><span>What did Anyone's Legend's mid laner play the most in the first split?</span></div>
+          <textarea class="answer-field" id="a3q2" placeholder="Your answer…" rows="1" oninput="autoResize(this)"></textarea>
+        </div>
+        <div>
+          <div class="question-text"><span class="q-num">3.</span><span>Between the ADCs of Gen.G and FlyQuest, which player performed better overall?</span></div>
+          <textarea class="answer-field" id="a3q3" placeholder="Your answer…" rows="1" oninput="autoResize(this)"></textarea>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-primary" onclick="next(4)">Finish →</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- DONE -->
+  <div class="screen" id="screen-done">
+    <div class="card">
+      <div class="corner-bracket tl"></div><div class="corner-bracket tr"></div>
+      <div class="corner-bracket bl"></div><div class="corner-bracket br"></div>
+
+      <div class="task-eyebrow">All Tasks Complete</div>
+      <div class="task-title">Thank You</div>
+      <div class="done-message">
+        Your responses have been recorded. Please let the facilitator know you are finished.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen-' + id).classList.add('active');
+    window.scrollTo(0, 0);
+  }
+
+  function begin() {
+    document.getElementById('scenario-banner').style.display = 'flex';
+    document.getElementById('progress-wrap').style.display = 'block';
+    show('task1'); setProgress(1);
+  }
+
+  function next(n) {
+    if (n <= 3) { show('task' + n); setProgress(n); }
+    else {
+      document.getElementById('scenario-banner').style.display = 'none';
+      document.getElementById('progress-wrap').style.display = 'none';
+      show('done');
+    }
+  }
+
+  function setProgress(n) {
+    const pct = Math.round(n / 3 * 100);
+    document.getElementById('progress-text').textContent = 'Task ' + n + ' of 3';
+    document.getElementById('progress-pct').textContent = pct + '%';
+    document.getElementById('progress-fill').style.width = pct + '%';
+  }
+
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = el.scrollHeight + 'px';
+  }
+</script>
+</body>
+</html>

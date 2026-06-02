@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reading the Rift — Facilitator</title>
+  <style>
+    @font-face {
+      font-family: 'BeaufortForLoL';
+      src: url('assets/fonts/BeaufortForLoL-OTF/BeaufortforLOL-Bold.otf') format('opentype');
+      font-weight: 700; font-style: normal;
+    }
+    @font-face {
+      font-family: 'BeaufortForLoL';
+      src: url('assets/fonts/BeaufortForLoL-OTF/BeaufortforLOL-Medium.otf') format('opentype');
+      font-weight: 600; font-style: normal;
+    }
+    @font-face {
+      font-family: 'Spiegel';
+      src: url('assets/fonts/Spiegel-TTF/Spiegel_TT_Regular.ttf') format('truetype');
+      font-weight: 400; font-style: normal;
+    }
+    @font-face {
+      font-family: 'Spiegel';
+      src: url('assets/fonts/Spiegel-TTF/Spiegel_TT_SemiBold.ttf') format('truetype');
+      font-weight: 600; font-style: normal;
+    }
+    @font-face {
+      font-family: 'Spiegel';
+      src: url('assets/fonts/Spiegel-TTF/Spiegel_TT_Bold.ttf') format('truetype');
+      font-weight: 700; font-style: normal;
+    }
+
+    :root {
+      --gold-lightest: #f3e2d2;
+      --gold-light:    #cebf86;
+      --gold-mid:      #d4a964;
+      --gold-dark:     #7e5915;
+      --gold-darkest:  #493503;
+      --hextech-lightest: #c3fbfc;
+      --hextech-light:    #01ccb9;
+      --hextech-mid:      #009baf;
+      --hextech-dark:     #01303a;
+      --hextech-darkest:  #071224;
+      --dark-lightest: #6c6c64;
+      --dark-light:    #444547;
+      --dark-mid:      #2a2e37;
+      --dark-dark:     #1d2730;
+      --dark-darkest:  #04131a;
+      --lck: #5dade2;
+      --lpl: #c0392b;
+      --lta: #e67e22;
+      --lcp: #27ae60;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%; min-height: 100vh;
+      background: var(--dark-darkest);
+      color: var(--gold-lightest);
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px; font-weight: 400;
+    }
+
+    .corner-bracket {
+      position: absolute; width: 12px; height: 12px;
+      border-color: var(--gold-dark); border-style: solid; pointer-events: none;
+    }
+    .corner-bracket.tl { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+    .corner-bracket.tr { top: -1px; right: -1px; border-width: 2px 2px 0 0; }
+    .corner-bracket.bl { bottom: -1px; left: -1px; border-width: 0 0 2px 2px; }
+    .corner-bracket.br { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+    .divider {
+      display: flex; align-items: center; gap: 8px;
+      margin: 20px 0;
+    }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--dark-light); }
+    .divider-diamond { width: 5px; height: 5px; background: var(--dark-light); transform: rotate(45deg); flex-shrink: 0; }
+
+    .page {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 32px 24px 56px;
+    }
+
+    /* ── HEADER ─────────────────────────────────────────────────── */
+    .page-header {
+      display: flex; align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 32px;
+    }
+    .title {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 28px; font-weight: 700;
+      text-transform: uppercase;
+      color: var(--gold-mid);
+      letter-spacing: 0.04em; line-height: 1;
+    }
+    .subtitle {
+      font-size: 14px; font-weight: 400;
+      color: var(--dark-lightest);
+      margin-top: 6px;
+    }
+    .facilitator-badge {
+      font-size: 10px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.14em;
+      color: var(--hextech-darkest);
+      background: var(--hextech-mid);
+      padding: 4px 10px;
+      margin-top: 4px;
+      display: inline-block;
+    }
+
+    /* ── PROGRESS ────────────────────────────────────────────────── */
+    .progress-wrap { margin-bottom: 28px; }
+    .progress-meta {
+      display: flex; justify-content: space-between;
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--dark-lightest); margin-bottom: 6px;
+    }
+    .progress-bar-bg { background: var(--dark-mid); border: 1px solid var(--gold-darkest); height: 3px; }
+    .progress-bar-fill { height: 100%; background: var(--gold-mid); transition: width 0.4s ease; }
+
+    /* ── SCREENS ─────────────────────────────────────────────────── */
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    /* ── CARD ────────────────────────────────────────────────────── */
+    .card {
+      background: var(--dark-dark);
+      border: 1px solid var(--gold-darkest);
+      padding: 28px;
+      position: relative;
+    }
+
+    /* ── TASK HEADER ─────────────────────────────────────────────── */
+    .task-eyebrow {
+      font-size: 11px; font-weight: 400;
+      text-transform: uppercase; letter-spacing: 0.12em;
+      color: var(--hextech-mid); margin-bottom: 4px;
+    }
+    .task-title {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 22px; font-weight: 700;
+      text-transform: uppercase;
+      color: var(--gold-mid);
+      letter-spacing: 0.03em;
+      margin-bottom: 20px;
+    }
+
+    /* ── QUESTION REFERENCE ──────────────────────────────────────── */
+    .q-ref-label {
+      font-size: 10px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.1em;
+      color: var(--dark-lightest);
+      margin-bottom: 10px;
+    }
+    .q-ref-list {
+      list-style: none;
+      display: flex; flex-direction: column; gap: 8px;
+      margin-bottom: 4px;
+    }
+    .q-ref-list li {
+      display: flex; gap: 10px; align-items: flex-start;
+      font-size: 13px; font-weight: 400;
+      color: var(--dark-lightest);
+      line-height: 1.55;
+    }
+    .q-ref-num {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 10px; font-weight: 700;
+      color: var(--dark-light);
+      letter-spacing: 0.08em;
+      padding-top: 2px;
+      flex-shrink: 0; min-width: 16px;
+    }
+
+    /* ── OBS GRID ────────────────────────────────────────────────── */
+    .obs-grid {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 12px; margin-top: 4px;
+    }
+    .obs-label {
+      font-size: 10px; font-weight: 400;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--dark-lightest); margin-bottom: 5px;
+    }
+    .obs-textarea {
+      width: 100%;
+      background: var(--dark-mid);
+      border: 1px solid var(--dark-light);
+      color: var(--gold-lightest);
+      font-family: 'Spiegel', sans-serif;
+      font-size: 12px; font-weight: 400;
+      padding: 9px 12px;
+      resize: vertical; min-height: 80px;
+      outline: none;
+      transition: border-color 0.15s;
+      line-height: 1.6;
+    }
+    .obs-textarea:focus { border-color: var(--gold-darkest); }
+    .obs-textarea::placeholder { color: var(--dark-lightest); font-style: italic; }
+
+    /* ── META ROW (timer / outcome / difficulty) ─────────────────── */
+    .meta-row {
+      display: flex; align-items: center;
+      gap: 28px; margin-top: 16px;
+      flex-wrap: wrap;
+    }
+    .meta-group { display: flex; align-items: center; gap: 8px; }
+    .meta-label {
+      font-size: 10px; font-weight: 400;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--dark-lightest); white-space: nowrap;
+    }
+
+    /* Timer */
+    .timer-display {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 22px; font-weight: 700;
+      letter-spacing: 0.04em; min-width: 58px;
+    }
+    .timer-display.idle    { color: var(--dark-lightest); }
+    .timer-display.running { color: var(--hextech-light); }
+    .timer-display.warning { color: var(--lta); }
+    .timer-display.stopped { color: var(--dark-lightest); }
+
+    .timer-btns { display: flex; gap: 6px; }
+    .btn-sm {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 10px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      padding: 5px 12px; border: 1px solid;
+      cursor: pointer; background: none;
+      transition: all 0.12s;
+    }
+    .btn-sm.start { border-color: var(--dark-light); color: var(--dark-lightest); }
+    .btn-sm.start:hover { border-color: var(--hextech-mid); color: var(--hextech-mid); }
+    .btn-sm.stop  { border-color: var(--lpl); color: var(--lpl); display: none; }
+    .btn-sm.stop:hover { background: var(--lpl); color: var(--gold-lightest); }
+
+    /* Outcome */
+    .outcome-btns { display: flex; gap: 6px; }
+    .btn-outcome {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 10px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      padding: 5px 12px; border: 1px solid;
+      cursor: pointer; background: none;
+      transition: background 0.12s, color 0.12s;
+      border-color: var(--dark-light); color: var(--dark-lightest);
+    }
+    .btn-outcome[data-o="success"].sel { background: var(--lcp);  border-color: var(--lcp);  color: var(--dark-darkest); }
+    .btn-outcome[data-o="partial"].sel { background: var(--lta);  border-color: var(--lta);  color: var(--dark-darkest); }
+    .btn-outcome[data-o="fail"].sel    { background: var(--lpl);  border-color: var(--lpl);  color: var(--gold-lightest); }
+
+    /* Difficulty */
+    .diff-scale { display: flex; gap: 4px; align-items: center; }
+    .diff-end {
+      font-size: 10px; color: var(--dark-lightest);
+      text-transform: uppercase; letter-spacing: 0.06em;
+    }
+    .diff-btn {
+      width: 28px; height: 28px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 13px; font-weight: 700;
+      border: 1px solid var(--dark-light);
+      color: var(--dark-lightest);
+      cursor: pointer; background: none;
+      transition: all 0.12s;
+    }
+    .diff-btn:hover { border-color: var(--gold-dark); color: var(--gold-light); }
+    .diff-btn.d1 { background: var(--lcp);  border-color: var(--lcp);  color: var(--dark-darkest); }
+    .diff-btn.d2 { background: #3a9e56; border-color: #3a9e56; color: var(--dark-darkest); }
+    .diff-btn.d3 { background: var(--lta);  border-color: var(--lta);  color: var(--dark-darkest); }
+    .diff-btn.d4 { background: #c8621c; border-color: #c8621c; color: var(--gold-lightest); }
+    .diff-btn.d5 { background: var(--lpl);  border-color: var(--lpl);  color: var(--gold-lightest); }
+
+    /* ── BUTTONS ─────────────────────────────────────────────────── */
+    .btn-primary {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 13px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      padding: 11px 28px; background: none;
+      border: 1px solid var(--gold-mid); color: var(--gold-mid);
+      cursor: pointer; transition: background 0.15s, color 0.15s;
+    }
+    .btn-primary:hover { background: var(--gold-mid); color: var(--dark-darkest); }
+
+    .btn-row { display: flex; justify-content: flex-end; margin-top: 24px; }
+
+    /* ── SETUP SCREEN ────────────────────────────────────────────── */
+    .setup-body {
+      font-size: 14px; line-height: 1.8; color: var(--gold-lightest);
+    }
+    .setup-body p { margin-bottom: 12px; }
+    .setup-body p:last-child { margin-bottom: 0; }
+    .pid-row {
+      display: flex; align-items: center; gap: 12px;
+      margin-top: 24px;
+    }
+    .pid-label {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--dark-lightest); white-space: nowrap;
+    }
+    .input-field {
+      background: var(--dark-mid);
+      border: 1px solid var(--gold-dark);
+      color: var(--gold-lightest);
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px; padding: 9px 14px;
+      outline: none; flex: 1;
+      transition: border-color 0.15s;
+    }
+    .input-field:focus { border-color: var(--gold-mid); }
+    .input-field::placeholder { color: var(--dark-lightest); }
+
+    /* ── SUMMARY ─────────────────────────────────────────────────── */
+    .summary-grid {
+      display: grid; grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px; margin-bottom: 24px;
+    }
+    .sc {
+      background: var(--dark-mid);
+      border: 1px solid var(--gold-darkest);
+      padding: 16px;
+    }
+    .sc-eye {
+      font-size: 10px; color: var(--dark-lightest);
+      text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 3px;
+    }
+    .sc-name {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 13px; font-weight: 700;
+      text-transform: uppercase; color: var(--gold-light); margin-bottom: 14px;
+    }
+    .sc-row {
+      display: flex; justify-content: space-between;
+      align-items: baseline; margin-bottom: 6px;
+    }
+    .sc-key { font-size: 10px; color: var(--dark-lightest); text-transform: uppercase; letter-spacing: 0.06em; }
+    .sc-val { font-family: 'BeaufortForLoL', serif; font-size: 16px; font-weight: 700; color: var(--gold-mid); }
+    .sc-val.s { color: var(--lcp); }
+    .sc-val.p { color: var(--lta); }
+    .sc-val.f { color: var(--lpl); }
+    .sc-val.n { color: var(--dark-lightest); }
+
+    .export-box {
+      background: var(--dark-mid);
+      border: 1px solid var(--gold-darkest);
+      padding: 16px;
+      font-family: 'Spiegel', sans-serif;
+      font-size: 12px; color: var(--gold-lightest);
+      white-space: pre-wrap; line-height: 1.65;
+      max-height: 320px; overflow-y: auto;
+    }
+    .export-box::-webkit-scrollbar { width: 4px; }
+    .export-box::-webkit-scrollbar-track { background: var(--dark-mid); }
+    .export-box::-webkit-scrollbar-thumb { background: var(--gold-dark); }
+
+    .copy-btn {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 10px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      padding: 7px 16px; border: 1px solid var(--hextech-mid);
+      color: var(--hextech-mid); background: none; cursor: pointer;
+      transition: all 0.15s; margin-top: 10px; display: inline-block;
+    }
+    .copy-btn:hover { background: var(--hextech-mid); color: var(--dark-darkest); }
+    .copy-btn.copied { border-color: var(--lcp); color: var(--lcp); }
+
+    .section-eye {
+      font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em;
+      color: var(--dark-lightest); margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <div class="page-header">
+    <div>
+      <div class="title">Reading the Rift</div>
+      <div class="subtitle">Usability Test · 2025 Worlds Pick-Ems</div>
+    </div>
+    <div class="facilitator-badge">Facilitator View</div>
+  </div>
+
+  <div class="progress-wrap" id="progress-wrap" style="display:none;">
+    <div class="progress-meta">
+      <span id="progress-text">Task 1 of 3</span>
+      <span id="progress-pct">33%</span>
+    </div>
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="progress-fill" style="width:33%;"></div>
+    </div>
+  </div>
+
+
+  <!-- ══ SETUP ═══════════════════════════════════════════════════════ -->
+  <div class="screen active" id="screen-setup">
+    <div class="card">
+      <div class="corner-bracket tl"></div><div class="corner-bracket tr"></div>
+      <div class="corner-bracket bl"></div><div class="corner-bracket br"></div>
+
+      <div class="task-eyebrow">Session Setup</div>
+      <div class="task-title">Before You Begin</div>
+
+      <div class="setup-body">
+        <p>Open <strong style="color:var(--gold-mid)">usability_test.html</strong> on the participant's screen. This page tracks your observations alongside their session.</p>
+        <p>Read the scenario aloud to the participant, then ask them to click <em>Begin</em> on their screen. Advance this page to Task 1 when they do.</p>
+        <p>Remind the participant to think aloud throughout — if they go quiet, prompt them gently: <em>"What are you thinking right now?"</em></p>
+      </div>
+
+      <div class="pid-row">
+        <label class="pid-label" for="pid">Participant ID</label>
+        <input type="text" id="pid" class="input-field" placeholder="e.g. P01" maxlength="20" />
+        <button class="btn-primary" onclick="beginSession()">Begin Session</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ══ TASK 1 ═══════════════════════════════════════════════════════ -->
+  <div class="screen" id="screen-task1">
+    <div class="card">
+      <div class="corner-bracket tl"></div><div class="corner-bracket tr"></div>
+      <div class="corner-bracket bl"></div><div class="corner-bracket br"></div>
+
+      <div class="task-eyebrow">Task 01 of 03</div>
+      <div class="task-title">Season Overview</div>
+
+      <div class="q-ref-label">Task Questions — Reference</div>
+      <ul class="q-ref-list">
+        <li><span class="q-ref-num">1.</span><span>Which champion had the greatest increase in pick rate during Split 2?</span></li>
+        <li><span class="q-ref-num">2.</span><span>Which champion recorded the highest ban rate across the full year?</span></li>
+      </ul>
+
+      <div class="divider"><div class="divider-diamond"></div></div>
+
+      <div class="obs-grid">
+        <div>
+          <div class="obs-label">Behavior &amp; Navigation</div>
+          <textarea class="obs-textarea" id="obs1b" placeholder="Navigation path, hesitations, backtracking, errors…"></textarea>
+        </div>
+        <div>
+          <div class="obs-label">Verbal Comments</div>
+          <textarea class="obs-textarea" id="obs1v" placeholder="Quotes, confusion, what participant said aloud…"></textarea>
+        </div>
+      </div>
+
+      <div class="meta-row">
+        <div class="meta-group">
+          <span class="meta-label">Time</span>
+          <div class="timer-display idle" id="timer1">0:00</div>
+          <div class="timer-btns">
+            <button class="btn-sm start" id="btn-start1" onclick="startTimer(1)">Start</button>
+            <button class="btn-sm stop"  id="btn-stop1"  onclick="stopTimer(1)">Stop</button>
+          </div>
+        </div>
+        <div class="meta-group">
+          <span class="meta-label">Outcome</span>
+          <div class="outcome-btns" id="ob1">
+            <button class="btn-outcome" data-o="success" onclick="setOutcome(1,'success')">Success</button>
+            <button class="btn-outcome" data-o="partial" onclick="setOutcome(1,'partial')">Partial</button>
+            <button class="btn-outcome" data-o="fail"    onclick="setOutcome(1,'fail')">Fail</button>
+          </div>
+        </div>
+        <div class="meta-group">
+          <span class="meta-label">Difficulty</span>
+          <div class="diff-scale">
+            <span class="diff-end">Easy</span>
+            <button class="diff-btn" data-t="1" data-v="1" onclick="setDiff(1,1)">1</button>
+            <button class="diff-btn" data-t="1" data-v="2" onclick="setDiff(1,2)">2</button>
+            <button class="diff-btn" data-t="1" data-v="3" onclick="setDiff(1,3)">3</button>
+            <button class="diff-btn" data-t="1" data-v="4" onclick="setDiff(1,4)">4</button>
+            <button class="diff-btn" data-t="1" data-v="5" onclick="setDiff(1,5)">5</button>
+            <span class="diff-end">Hard</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-primary" onclick="nextTask(2)">Next Task →</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ══ TASK 2 ═══════════════════════════════════════════════════════ -->
+  <div class="screen" id="screen-task2">
+    <div class="card">
+      <div class="corner-bracket tl"></div><div class="corner-bracket tr"></div>
+      <div class="corner-bracket bl"></div><div class="corner-bracket br"></div>
+
+      <div class="task-eyebrow">Task 02 of 03</div>
+      <div class="task-title">Regional Comparison</div>
+
+      <div class="q-ref-label">Task Questions — Reference</div>
+      <ul class="q-ref-list">
+        <li><span class="q-ref-num">1.</span><span>Between LCK and LCP, which region has the higher win rate with Ahri?</span></li>
+        <li><span class="q-ref-num">2.</span><span>Between the two regions, which exhibits a more aggressive early-game playstyle?</span></li>
+      </ul>
+
+      <div class="divider"><div class="divider-diamond"></div></div>
+
+      <div class="obs-grid">
+        <div>
+          <div class="obs-label">Behavior &amp; Navigation</div>
+          <textarea class="obs-textarea" id="obs2b" placeholder="Navigation path, hesitations, backtracking, errors…"></textarea>
+        </div>
+        <div>
+          <div class="obs-label">Verbal Comments</div>
+          <textarea class="obs-textarea" id="obs2v" placeholder="Quotes, confusion, what participant said aloud…"></textarea>
+        </div>
+      </div>
+
+      <div class="meta-row">
+        <div class="meta-group">
+          <span class="meta-label">Time</span>
+          <div class="timer-display idle" id="timer2">0:00</div>
+          <div class="timer-btns">
+            <button class="btn-sm start" id="btn-start2" onclick="startTimer(2)">Start</button>
+            <button class="btn-sm stop"  id="btn-stop2"  onclick="stopTimer(2)">Stop</button>
+          </div>
+        </div>
+        <div class="meta-group">
+          <span class="meta-label">Outcome</span>
+          <div class="outcome-btns" id="ob2">
+            <button class="btn-outcome" data-o="success" onclick="setOutcome(2,'success')">Success</button>
+            <button class="btn-outcome" data-o="partial" onclick="setOutcome(2,'partial')">Partial</button>
+            <button class="btn-outcome" data-o="fail"    onclick="setOutcome(2,'fail')">Fail</button>
+          </div>
+        </div>
+        <div class="meta-group">
+          <span class="meta-label">Difficulty</span>
+          <div class="diff-scale">
+            <span class="diff-end">Easy</span>
+            <button class="diff-btn" data-t="2" data-v="1" onclick="setDiff(2,1)">1</button>
+            <button class="diff-btn" data-t="2" data-v="2" onclick="setDiff(2,2)">2</button>
+            <button class="diff-btn" data-t="2" data-v="3" onclick="setDiff(2,3)">3</button>
+            <button class="diff-btn" data-t="2" data-v="4" onclick="setDiff(2,4)">4</button>
+            <button class="diff-btn" data-t="2" data-v="5" onclick="setDiff(2,5)">5</button>
+            <span class="diff-end">Hard</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-primary" onclick="nextTask(3)">Next Task →</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ══ TASK 3 ═══════════════════════════════════════════════════════ -->
+  <div class="screen" id="screen-task3">
+    <div class="card">
+      <div class="corner-bracket tl"></div><div class="corner-bracket tr"></div>
+      <div class="corner-bracket bl"></div><div class="corner-bracket br"></div>
+
+      <div class="task-eyebrow">Task 03 of 03</div>
+      <div class="task-title">Team &amp; Player Stats</div>
+
+      <div class="q-ref-label">Task Questions — Reference</div>
+      <ul class="q-ref-list">
+        <li><span class="q-ref-num">1.</span><span>Which champion was most frequently banned against Movistar KOI's jungler?</span></li>
+        <li><span class="q-ref-num">2.</span><span>What did Anyone's Legend's mid laner play the most in the first split?</span></li>
+        <li><span class="q-ref-num">3.</span><span>Between the ADCs of Gen.G and FlyQuest, which player performed better overall?</span></li>
+      </ul>
+
+      <div class="divider"><div class="divider-diamond"></div></div>
+
+      <div class="obs-grid">
+        <div>
+          <div class="obs-label">Behavior &amp; Navigation</div>
+          <textarea class="obs-textarea" id="obs3b" placeholder="Navigation path, hesitations, backtracking, errors…"></textarea>
+        </div>
+        <div>
+          <div class="obs-label">Verbal Comments</div>
+          <textarea class="obs-textarea" id="obs3v" placeholder="Quotes, confusion, what participant said aloud…"></textarea>
+        </div>
+      </div>
+
+      <div class="meta-row">
+        <div class="meta-group">
+          <span class="meta-label">Time</span>
+          <div class="timer-display idle" id="timer3">0:00</div>
+          <div class="timer-btns">
+            <button class="btn-sm start" id="btn-start3" onclick="startTimer(3)">Start</button>
+            <button class="btn-sm stop"  id="btn-stop3"  onclick="stopTimer(3)">Stop</button>
+          </div>
+        </div>
+        <div class="meta-group">
+          <span class="meta-label">Outcome</span>
+          <div class="outcome-btns" id="ob3">
+            <button class="btn-outcome" data-o="success" onclick="setOutcome(3,'success')">Success</button>
+            <button class="btn-outcome" data-o="partial" onclick="setOutcome(3,'partial')">Partial</button>
+            <button class="btn-outcome" data-o="fail"    onclick="setOutcome(3,'fail')">Fail</button>
+          </div>
+        </div>
+        <div class="meta-group">
+          <span class="meta-label">Difficulty</span>
+          <div class="diff-scale">
+            <span class="diff-end">Easy</span>
+            <button class="diff-btn" data-t="3" data-v="1" onclick="setDiff(3,1)">1</button>
+            <button class="diff-btn" data-t="3" data-v="2" onclick="setDiff(3,2)">2</button>
+            <button class="diff-btn" data-t="3" data-v="3" onclick="setDiff(3,3)">3</button>
+            <button class="diff-btn" data-t="3" data-v="4" onclick="setDiff(3,4)">4</button>
+            <button class="diff-btn" data-t="3" data-v="5" onclick="setDiff(3,5)">5</button>
+            <span class="diff-end">Hard</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-primary" onclick="nextTask(4)">View Summary →</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ══ SUMMARY ══════════════════════════════════════════════════════ -->
+  <div class="screen" id="screen-summary">
+    <div class="card">
+      <div class="corner-bracket tl"></div><div class="corner-bracket tr"></div>
+      <div class="corner-bracket bl"></div><div class="corner-bracket br"></div>
+
+      <div class="task-eyebrow">Session Complete</div>
+      <div class="task-title">Summary</div>
+      <div style="font-size:12px; color:var(--dark-lightest); margin-bottom:24px; margin-top:-10px;">
+        Participant: <span id="summary-pid" style="color:var(--gold-light);"></span>
+      </div>
+
+      <div class="summary-grid" id="summary-cards"></div>
+
+      <div class="divider"><div class="divider-diamond"></div></div>
+
+      <div class="section-eye">Session Log</div>
+      <div class="export-box" id="export-text"></div>
+      <button class="copy-btn" id="copy-btn" onclick="copyExport()">Copy to Clipboard</button>
+
+      <div class="btn-row" style="margin-top:32px;">
+        <button class="btn-primary" onclick="newSession()">New Session</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const S = {
+    pid: '',
+    tasks: {
+      1: { sec: 0, elapsed: null, outcome: null, diff: null, running: false, iv: null },
+      2: { sec: 0, elapsed: null, outcome: null, diff: null, running: false, iv: null },
+      3: { sec: 0, elapsed: null, outcome: null, diff: null, running: false, iv: null },
+    }
+  };
+  const TNAMES  = { 1: 'Season Overview', 2: 'Regional Comparison', 3: 'Team & Player Stats' };
+  const DLABELS = ['—','Very Easy','Easy','Moderate','Hard','Very Hard'];
+  const OLABELS = { success: 'Success', partial: 'Partial', fail: 'Fail' };
+
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen-' + id).classList.add('active');
+    window.scrollTo(0, 0);
+  }
+
+  function beginSession() {
+    S.pid = document.getElementById('pid').value.trim() || 'P—';
+    document.getElementById('progress-wrap').style.display = 'block';
+    show('task1'); setProgress(1);
+  }
+
+  function nextTask(n) {
+    if (n <= 3) { show('task' + n); setProgress(n); }
+    else { buildSummary(); show('summary'); document.getElementById('progress-wrap').style.display = 'none'; }
+  }
+
+  function setProgress(n) {
+    const pct = Math.round(n / 3 * 100);
+    document.getElementById('progress-text').textContent = 'Task ' + n + ' of 3';
+    document.getElementById('progress-pct').textContent = pct + '%';
+    document.getElementById('progress-fill').style.width = pct + '%';
+  }
+
+  /* ── TIMER ──────────────────────────────────────────────────────── */
+  function fmt(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+  function startTimer(t) {
+    const tk = S.tasks[t];
+    if (tk.running) return;
+    tk.running = true; tk.sec = 0;
+    const el = document.getElementById('timer' + t);
+    el.className = 'timer-display running';
+    document.getElementById('btn-start' + t).style.display = 'none';
+    document.getElementById('btn-stop' + t).style.display = '';
+    tk.iv = setInterval(() => {
+      tk.sec++;
+      el.textContent = fmt(tk.sec);
+      if (tk.sec >= 180) el.className = 'timer-display warning';
+    }, 1000);
+  }
+
+  function stopTimer(t) {
+    const tk = S.tasks[t];
+    if (!tk.running) return;
+    clearInterval(tk.iv);
+    tk.running = false; tk.elapsed = tk.sec;
+    document.getElementById('timer' + t).className = 'timer-display stopped';
+    document.getElementById('btn-stop' + t).style.display = 'none';
+    const s = document.getElementById('btn-start' + t);
+    s.style.display = ''; s.textContent = 'Restart';
+  }
+
+  /* ── OUTCOME ────────────────────────────────────────────────────── */
+  function setOutcome(t, v) {
+    S.tasks[t].outcome = v;
+    document.querySelectorAll('#ob' + t + ' .btn-outcome').forEach(b => {
+      b.classList.toggle('sel', b.dataset.o === v);
+    });
+    if (S.tasks[t].running) stopTimer(t);
+  }
+
+  /* ── DIFFICULTY ─────────────────────────────────────────────────── */
+  function setDiff(t, v) {
+    S.tasks[t].diff = v;
+    document.querySelectorAll(`.diff-btn[data-t="${t}"]`).forEach(b => {
+      b.className = 'diff-btn' + (parseInt(b.dataset.v) <= v ? ' d' + v : '');
+    });
+  }
+
+  /* ── SUMMARY ────────────────────────────────────────────────────── */
+  function buildSummary() {
+    document.getElementById('summary-pid').textContent = S.pid;
+    const container = document.getElementById('summary-cards');
+    container.innerHTML = '';
+    for (let t = 1; t <= 3; t++) {
+      const tk = S.tasks[t];
+      const oc = tk.outcome;
+      const cls = oc ? oc[0] : 'n';
+      const time = tk.elapsed != null ? fmt(tk.elapsed) : (tk.sec > 0 ? fmt(tk.sec) : '—');
+      container.innerHTML += `
+        <div class="sc">
+          <div class="sc-eye">Task 0${t}</div>
+          <div class="sc-name">${TNAMES[t]}</div>
+          <div class="sc-row"><span class="sc-key">Outcome</span><span class="sc-val ${cls}">${oc ? OLABELS[oc] : '—'}</span></div>
+          <div class="sc-row"><span class="sc-key">Time</span><span class="sc-val">${time}</span></div>
+          <div class="sc-row"><span class="sc-key">Difficulty</span><span class="sc-val">${tk.diff ? tk.diff : '—'}</span></div>
+        </div>`;
+    }
+    buildExport();
+  }
+
+  function buildExport() {
+    const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    const g = id => (document.getElementById(id) || {}).value || '';
+    let o = `READING THE RIFT — USABILITY TEST\n${'─'.repeat(44)}\nParticipant:  ${S.pid}\nDate:         ${now}\n\n`;
+    const qs = {
+      1: ['Q1: Greatest pick rate increase in Split 2?', 'Q2: Highest ban rate across the full year?'],
+      2: ['Q1: LCK vs LCP — higher win rate with Ahri?', 'Q2: LCK vs LCP — more aggressive early-game playstyle?'],
+      3: ["Q1: Most banned champion vs Movistar KOI's jungler?", "Q2: Anyone's Legend mid laner most played in Split 1?", 'Q3: Better overall ADC — Gen.G or FlyQuest?'],
+    };
+    for (let t = 1; t <= 3; t++) {
+      const tk = S.tasks[t];
+      const time = tk.elapsed != null ? fmt(tk.elapsed) : (tk.sec > 0 ? fmt(tk.sec) : '—');
+      o += `TASK ${t}: ${TNAMES[t]}\n`;
+      o += `  Outcome:    ${tk.outcome ? OLABELS[tk.outcome] : '—'}\n`;
+      o += `  Time:       ${time}\n`;
+      o += `  Difficulty: ${tk.diff ? DLABELS[tk.diff] : '—'}\n`;
+      qs[t].forEach(q => { o += `  ${q}\n`; });
+      o += `  Behavior:   ${g('obs' + t + 'b').trim() || '(no notes)'}\n`;
+      o += `  Verbal:     ${g('obs' + t + 'v').trim() || '(no notes)'}\n\n`;
+    }
+    document.getElementById('export-text').textContent = o;
+  }
+
+  function copyExport() {
+    navigator.clipboard.writeText(document.getElementById('export-text').textContent).then(() => {
+      const btn = document.getElementById('copy-btn');
+      btn.textContent = 'Copied!'; btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'Copy to Clipboard'; btn.classList.remove('copied'); }, 2000);
+    });
+  }
+
+  /* ── NEW SESSION ────────────────────────────────────────────────── */
+  function newSession() {
+    for (let t = 1; t <= 3; t++) {
+      clearInterval(S.tasks[t].iv);
+      S.tasks[t] = { sec: 0, elapsed: null, outcome: null, diff: null, running: false, iv: null };
+      const el = document.getElementById('timer' + t);
+      el.textContent = '0:00'; el.className = 'timer-display idle';
+      document.getElementById('btn-start' + t).style.display = '';
+      document.getElementById('btn-start' + t).textContent = 'Start';
+      document.getElementById('btn-stop' + t).style.display = 'none';
+      document.querySelectorAll(`#ob${t} .btn-outcome`).forEach(b => b.classList.remove('sel'));
+      document.querySelectorAll(`.diff-btn[data-t="${t}"]`).forEach(b => b.className = 'diff-btn');
+      ['b', 'v'].forEach(s => { const el = document.getElementById('obs' + t + s); if (el) el.value = ''; });
+    }
+    document.getElementById('pid').value = '';
+    S.pid = '';
+    document.getElementById('progress-wrap').style.display = 'none';
+    show('setup');
+  }
+</script>
+</body>
+</html>

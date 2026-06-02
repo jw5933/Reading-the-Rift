@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 *)",
+      "Bash(awk -F',' 'NR>1 {print $4}' \"/Users/jade/Downloads/claude_container/511/data/2025_LoL_esports_match_data_from_OraclesElixir.csv\")",
+      "Bash(awk -F',' 'NR>1 {print $10}' \"/Users/jade/Downloads/claude_container/511/data/2025_LoL_esports_match_data_from_OraclesElixir.csv\")",
+      "Bash(awk -F',' 'NR>1 {print $13}' \"/Users/jade/Downloads/claude_container/511/data/2025_LoL_esports_match_data_from_OraclesElixir.csv\")",
+      "Bash(awk -F',' '$13 != \"team\" && $13 != \"\" && NR > 1 {print $19}' \"/Users/jade/Downloads/claude_container/511/data/2025_LoL_esports_match_data_from_OraclesElixir.csv\")",
+      "Bash(awk -F, '{for\\(i=1;i<=30;i++\\) printf NR\"[\"i\"]: \"$i\"\\\\n\"}')",
+      "Bash(grep -E \"^\\(Rumble|Yunara|Sivir|Ahri|Alistar|Rakan|Corki|MonkeyKing\\)\\\\.png$\")",
+      "Bash(grep -n \"HextechFrame\\\\|_draw\\\\|class Hextech\\\\|animateEntrance\\\\|^ *}\\\\s*$\" /Users/jade/Downloads/claude_container/511/storyline_motion.html)",
+      "Bash(node -e ' *)",
+      "Bash(node *)",
+      "Bash(sort -t x -k1 -V)"
+    ]
+  }
+}

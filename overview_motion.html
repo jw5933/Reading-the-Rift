@@ -1,0 +1,3877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reading the Rift — Regional Analysis · Motion</title>
+  <!-- loaded via <script> so file:// works without a local server -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0/dist/fuse.min.js"></script>
+  <script src="data/d3_full.js"></script>
+  <script src="data/patch_changes.js"></script>
+  <style>
+    /* ── FONTS ─────────────────────────────────────────────────── */
+    @font-face {
+      font-family: 'BeaufortForLoL';
+      src: url('assets/fonts/BeaufortForLoL-OTF/BeaufortforLOL-Bold.otf') format('opentype');
+      font-weight: 700; font-style: normal;
+    }
+    @font-face {
+      font-family: 'BeaufortForLoL';
+      src: url('assets/fonts/BeaufortForLoL-OTF/BeaufortforLOL-Medium.otf') format('opentype');
+      font-weight: 600; font-style: normal;
+    }
+    @font-face {
+      font-family: 'BeaufortForLoL';
+      src: url('assets/fonts/BeaufortForLoL-OTF/BeaufortforLOL-Regular.otf') format('opentype');
+      font-weight: 400; font-style: normal;
+    }
+    @font-face {
+      font-family: 'Spiegel';
+      src: url('assets/fonts/Spiegel-TTF/Spiegel_TT_Regular.ttf') format('truetype');
+      font-weight: 400; font-style: normal;
+    }
+    @font-face {
+      font-family: 'Spiegel';
+      src: url('assets/fonts/Spiegel-TTF/Spiegel_TT_SemiBold.ttf') format('truetype');
+      font-weight: 600; font-style: normal;
+    }
+    @font-face {
+      font-family: 'Spiegel';
+      src: url('assets/fonts/Spiegel-TTF/Spiegel_TT_Bold.ttf') format('truetype');
+      font-weight: 700; font-style: normal;
+    }
+
+    /* ── TOKENS ─────────────────────────────────────────────────── */
+    :root {
+      --gold-lightest: #f3e2d2;
+      --gold-light:    #cebf86;
+      --gold-mid:      #d4a964;
+      --gold-dark:     #7e5915;
+      --gold-darkest:  #493503;
+
+      --hextech-lightest: #c3fbfc;
+      --hextech-light:    #01ccb9;
+      --hextech-mid:      #009baf;
+      --hextech-dark:     #01303a;
+      --hextech-darkest:  #071224;
+
+      --dark-lightest: #6c6c64;
+      --dark-light:    #444547;
+      --dark-mid:      #2a2e37;
+      --dark-dark:     #1d2730;
+      --dark-darkest:  #04131a;
+
+      --lck: #5dade2;
+      --lpl: #c0392b;
+      --lec: #8e44ad;
+      --lta: #e67e22;
+      --lcp: #27ae60;
+
+      --sp-outer: 1.5vw;
+      --sp-gap:   0.8vw;
+      --sp-inner: 1vw;
+    }
+
+    /* ── RESET ──────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; background: none; border: none; cursor: pointer; }
+
+    /* ── BASE ───────────────────────────────────────────────────── */
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--dark-darkest);
+      color: var(--gold-lightest);
+      font-family: 'Spiegel', sans-serif;
+      font-size: 15px;
+      font-weight: 400;
+    }
+
+    /* ── PAGE ───────────────────────────────────────────────────── */
+    .page {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+      padding: var(--sp-outer);
+      gap: var(--sp-gap);
+      background:
+        radial-gradient(ellipse 80% 50% at 50% 0%,
+          rgba(1,48,58,0.4) 0%, transparent 70%),
+        var(--dark-darkest);
+    }
+
+    /* fr = framed container (position:relative for SVG overlay) */
+    .fr { position: relative; }
+
+    /* ── DIVIDER ────────────────────────────────────────────────── */
+    .divider {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+      height: 10px;
+    }
+    .divider::before,
+    .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(
+        to right, transparent,
+        var(--gold-dark) 20%, var(--gold-dark) 80%, transparent
+      );
+    }
+    .divider .gem {
+      width: 7px; height: 7px;
+      background: var(--gold-mid);
+      transform: rotate(45deg);
+      flex-shrink: 0;
+      margin: 0 10px;
+    }
+
+    /* ── SECTION LABEL ──────────────────────────────────────────── */
+    .sec-label {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px; font-weight: 400;
+      color: var(--hextech-mid);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      flex-shrink: 0;
+    }
+    .panel-title {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 18px; font-weight: 600;
+      color: var(--gold-mid);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      flex-shrink: 0; line-height: 1;
+    }
+
+    /* ── TEAMS TITLE ─────────────────────────────────────────────── */
+    .teams-title {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 18px; font-weight: 600;
+      color: var(--gold-mid);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      text-align: center;
+      flex-shrink: 0;
+      margin: calc(var(--sp-gap) * -0.6) 0 0;
+    }
+
+    /* ── PLACEHOLDER MSG ────────────────────────────────────────── */
+    .placeholder-msg {
+      font-size: 13px; font-weight: 400;
+      color: rgba(108,108,100,0.45);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       TOP NAV
+    ═══════════════════════════════════════════════════════════ */
+    .topnav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px; font-weight: 400;
+      color: var(--hextech-mid);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      transition: color 0.15s;
+    }
+    .back-link:hover { color: var(--hextech-light); }
+    .back-link svg { width: 12px; height: 12px; }
+
+    .page-title {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 24px; font-weight: 700;
+      color: var(--gold-mid);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       FILTERS SECTION
+    ═══════════════════════════════════════════════════════════ */
+    .filters {
+      display: flex;
+      align-items: center;
+      gap: 2.4vw;
+      padding: 0.7vw 1.1vw;
+      background: linear-gradient(135deg, #071e2c 0%, #071224 60%, #04131a 100%);
+      flex-shrink: 0;
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 0.7vw;
+    }
+
+    .filter-label {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px; font-weight: 400;
+      color: var(--dark-lightest);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      flex-shrink: 0;
+    }
+
+    .filter-sep {
+      width: 1px;
+      align-self: stretch;
+      background: rgba(212,169,100,0.15);
+      flex-shrink: 0;
+    }
+
+    .filter-toggles {
+      display: flex;
+      gap: 6px;
+    }
+
+    /* Toggle button base — hard corners per STYLE.md */
+    .toggle-btn {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px; font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border: 1px solid rgba(212,169,100,0.2);
+      color: var(--dark-lightest);
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+    .toggle-btn:hover {
+      border-color: rgba(212,169,100,0.45);
+      color: var(--gold-light);
+    }
+
+    /* Active region toggles — use each region's color */
+    .region-btn[data-region="LCK"].active   { border-color: var(--lck); color: var(--lck); background: rgba(93,173,226,0.08); }
+    .region-btn[data-region="LPL"].active   { border-color: var(--lpl); color: var(--lpl); background: rgba(192,57,43,0.08); }
+    .region-btn[data-region="LEC"].active   { border-color: var(--lec); color: var(--lec); background: rgba(142,68,173,0.08); }
+    .region-btn[data-region="LTA N"].active { border-color: var(--lta); color: var(--lta); background: rgba(230,126,34,0.08); }
+    .region-btn[data-region="LCP"].active   { border-color: var(--lcp); color: var(--lcp); background: rgba(39,174,96,0.08); }
+
+    /* Active split toggles — Hextech accent */
+    .split-btn.active {
+      border-color: var(--hextech-mid);
+      color: var(--hextech-mid);
+      background: rgba(0,155,175,0.08);
+    }
+
+    .filter-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: 4px;
+    }
+    .action-btn {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px; font-weight: 400;
+      color: var(--dark-lightest);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 0 4px;
+      transition: color 0.15s;
+    }
+    .action-btn:hover { color: var(--gold-mid); }
+
+    .team-select {
+      appearance: none; -webkit-appearance: none;
+      background: rgba(1,48,58,0.45); border: 1px solid rgba(212,169,100,0.2);
+      color: var(--gold-lightest); font-family: 'Spiegel', sans-serif;
+      font-size: 13px; font-weight: 400; padding: 3px 22px 3px 8px;
+      letter-spacing: 0.04em; outline: none; cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23d4a964' opacity='0.5'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 6px center;
+      max-width: 160px; min-width: 110px;
+    }
+    .team-select:focus { border-color: rgba(0,155,175,0.5); }
+    .team-select option, .team-select optgroup { background: #0d1e2a; }
+
+    .deep-dive-btn {
+      font-family: 'Spiegel', sans-serif; font-size: 13px; font-weight: 400;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      padding: 4px 12px; border: 1px solid var(--hextech-mid);
+      color: var(--hextech-mid); cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+    .deep-dive-btn:hover { background: rgba(0,155,175,0.12); color: var(--hextech-light); }
+    .action-sep {
+      color: rgba(212,169,100,0.25);
+      font-size: 12px;
+      line-height: 1;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       MAIN CONTENT
+    ═══════════════════════════════════════════════════════════ */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-gap);
+      min-height: 0;
+    }
+
+    /* ── EMPTY STATE ───────────────────────────────────────────── */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Spiegel', sans-serif;
+      font-size: 15px; font-weight: 400;
+      color: var(--dark-light);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+
+    /* ── DASHBOARD CONTENT ─────────────────────────────────────── */
+    .dashboard-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-gap);
+      min-height: 0;
+    }
+
+    /* ── SECTION 2: TOP TEAMS ──────────────────────────────────── */
+    .teams-section {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-gap);
+      flex-shrink: 0;
+    }
+
+    .teams-row {
+      display: flex;
+      gap: var(--sp-gap);
+    }
+
+    .team-card {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      padding: var(--sp-inner);
+      background: linear-gradient(170deg, #0d1e2a 0%, #071224 100%);
+      min-width: 0;
+    }
+
+    .team-card-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 6px;
+      margin-bottom: 6px;
+      border-bottom: 1px solid rgba(212,169,100,0.12);
+      flex-shrink: 0;
+    }
+
+    .team-card-name {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 16px; font-weight: 600;
+      color: var(--gold-mid);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .team-card-region {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 12px; font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--dark-lightest);
+      border: 1px solid rgba(212,169,100,0.25);
+      padding: 1px 5px;
+      flex-shrink: 0;
+    }
+
+    .team-card-body {
+      flex: 1;
+      display: flex;
+      gap: 8px;
+      min-height: 0;
+    }
+
+    .team-players {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .team-player-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .lane-icon {
+      width: 14px; height: 14px;
+      flex-shrink: 0;
+      opacity: 0.5;
+    }
+
+    .player-name {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px; font-weight: 400;
+      color: var(--dark-lightest);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Win-rate stat column */
+    .team-stat-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: center;
+      flex-shrink: 0;
+      padding-left: 8px;
+      border-left: 1px solid rgba(212,169,100,0.1);
+      gap: 2px;
+      min-width: 52px;
+    }
+
+    .stat-value {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 22px; font-weight: 700;
+      color: var(--hextech-light);
+      line-height: 1;
+    }
+
+    .stat-label {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 12px; font-weight: 400;
+      color: var(--dark-lightest);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+    }
+
+    .team-card-footer {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(212,169,100,0.12);
+      flex-shrink: 0;
+    }
+
+    .see-more-link {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px; font-weight: 400;
+      color: var(--hextech-mid);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      transition: color 0.15s;
+    }
+    .see-more-link:hover { color: var(--hextech-light); }
+
+    /* ── SECTION 3: PICK/BAN + PLAYSTYLE ───────────────────────── */
+    .bottom-section {
+      flex: 1;
+      display: flex;
+      gap: var(--sp-gap);
+      min-height: 0;
+    }
+
+    .bottom-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-gap);
+      background: linear-gradient(170deg, #0d1e2a 0%, #071224 100%);
+      padding: var(--sp-inner);
+      min-height: 0;
+      min-width: 0;
+    }
+
+    .panel-placeholder {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px dashed rgba(212,169,100,0.1);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       PICK/BAN COMPONENT
+    ═══════════════════════════════════════════════════════════ */
+    .pb-wrapper {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 0;
+    }
+
+    .pb-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .pb-sort-group {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .pb-sort-btn {
+      display: inline-flex; align-items: center;
+      font-family: 'Spiegel', sans-serif;
+      font-size: 12px; font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 3px 8px;
+      border: 1px solid;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+    .pb-btn-line { width: 16px; height: 6px; margin-right: 5px; flex-shrink: 0; }
+    #pb-sort-pick  { color: rgba(0,155,175,0.55);  border-color: rgba(0,155,175,0.25); }
+    #pb-sort-ban   { color: rgba(212,169,100,0.55); border-color: rgba(212,169,100,0.25); }
+    #pb-sort-pick.active { color: #009baf; border-color: #009baf; background: rgba(0,155,175,0.12); }
+    #pb-sort-ban.active  { color: #d4a964; border-color: #d4a964; background: rgba(212,169,100,0.12); }
+    .pb-sort-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    .pb-search {
+      flex: 1;
+      background: rgba(1,48,58,0.4);
+      border: 1px solid rgba(212,169,100,0.15);
+      color: var(--gold-lightest);
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px;
+      padding: 3px 8px;
+      outline: none;
+      min-width: 0;
+    }
+    .pb-search::placeholder { color: var(--dark-lightest); }
+    .pb-search:focus { border-color: rgba(0,155,175,0.4); }
+
+    .pb-scroll-outer {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: row;
+      gap: 4px;
+      overflow: hidden;
+    }
+
+    .pb-scroll {
+      flex: 1;
+      height: 100%;
+      overflow-y: scroll;
+      overflow-x: hidden;
+      scrollbar-width: none;
+    }
+    .pb-scroll::-webkit-scrollbar { display: none; }
+    .pb-scrollbar-track {
+      width: 4px;
+      flex-shrink: 0;
+      background: rgba(255,255,255,0.07);
+      border-radius: 2px;
+      position: relative;
+    }
+    .pb-scrollbar-thumb {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      background: rgba(212,169,100,0.55);
+      border-radius: 2px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .pb-scrollbar-thumb:hover { background: rgba(212,169,100,0.85); }
+
+    .pb-row {
+      display: flex;
+      align-items: stretch;
+      height: 68px;
+      border-bottom: 1px solid rgba(212,169,100,0.06);
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .pb-row:hover { background: rgba(1,48,58,0.25); }
+
+    .pb-champ-id {
+      width: 96px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 6px 0 2px;
+    }
+
+    .pb-champ-icon {
+      width: 28px; height: 28px;
+      flex-shrink: 0;
+      object-fit: cover;
+      image-rendering: crisp-edges;
+      border: 1px solid rgba(212,169,100,0.15);
+    }
+
+    .pb-champ-name {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px; font-weight: 600;
+      color: var(--gold-lightest);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .pb-chart-wrap {
+      flex: 1;
+      min-width: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .pb-chart-wrap svg {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      overflow: visible;
+    }
+
+    .pb-delta {
+      width: 48px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      padding-left: 0;
+      gap: 2px;
+    }
+
+    .pb-delta-val {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 12px; font-weight: 600;
+      line-height: 1.2;
+    }
+    .pb-delta-val.pos { color: #27ae60; }
+    .pb-delta-val.neg { color: #c0392b; }
+    .pb-delta-val.neu { color: var(--dark-lightest); }
+    .pb-delta-lbl {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 11px; font-weight: 400;
+      color: var(--dark-lightest);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .pb-regions-wrap {
+      width: 172px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      padding: 4px 6px 4px 2px;
+      border-left: 1px solid rgba(212,169,100,0.08);
+    }
+
+    .pb-reg-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      height: 9px;
+    }
+
+    .pb-reg-label {
+      font-size: 10px; font-weight: 400;
+      font-family: 'Spiegel', sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      flex-shrink: 0;
+      white-space: nowrap;
+      width: 24px;
+      text-align: left;
+    }
+
+    .pb-reg-bar-track {
+      flex: 1;
+      height: 4px;
+      position: relative;
+      background: rgba(255,255,255,0.04);
+    }
+
+    .pb-reg-bar-fill {
+      position: absolute;
+      top: 0;
+      height: 100%;
+      max-width: 100%;
+    }
+
+    .pb-xaxis-wrap {
+      flex-shrink: 0;
+      height: 26px;
+      display: flex;
+      align-items: center;
+    }
+
+    .pb-xaxis-wrap svg {
+      display: block;
+      overflow: visible;
+      flex-shrink: 0;
+    }
+
+    .pb-axis-patches-lbl { width: 96px; flex-shrink: 0; font-family:'Spiegel',sans-serif; font-size:10px; font-weight:400; text-transform:uppercase; letter-spacing:0.08em; color:rgba(212,169,100,0.35); display:flex; align-items:center; padding-left:2px; }
+    .pb-axis-delta-spacer { width: 48px; flex-shrink: 0; }
+    .pb-axis-wr-spacer    { width: 52px; flex-shrink: 0; font-family:'Spiegel',sans-serif; font-size:10px; font-weight:400; text-transform:uppercase; letter-spacing:0.08em; color:rgba(212,169,100,0.45); text-align:center; padding: 0 5px 0 8px; display:flex; align-items:center; justify-content:center; border-left: 1px solid rgba(212,169,100,0.08); }
+
+    .pb-wr {
+      width: 52px; flex-shrink: 0;
+      display: flex; flex-direction: column;
+      justify-content: center; align-items: center;
+      padding: 0 5px 0 8px; gap: 1px;
+      border-left: 1px solid rgba(212,169,100,0.08);
+    }
+    .pb-wr-lbl {
+      font-family: 'Spiegel', sans-serif; font-size: 10px; font-weight: 400;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      color: rgba(212,169,100,0.45);
+    }
+    .pb-wr-val {
+      font-family: 'Spiegel', sans-serif; font-size: 13px; font-weight: 600;
+    }
+
+    .pb-axis-region-labels {
+      width: 172px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0 6px 0 2px;
+      border-left: 1px solid rgba(212,169,100,0.08);
+    }
+
+    .pb-axis-reg-spacer {
+      width: 24px;
+      flex-shrink: 0;
+    }
+
+    .pb-axis-wr-lbl {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 9px; font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--hextech-mid);
+      width: 28px;
+      flex-shrink: 0;
+      text-align: center;
+    }
+
+    .pb-axis-pick-lbl {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 9px; font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: rgba(212,169,100,0.9);
+      flex: 1;
+      text-align: center;
+    }
+
+    /* ── Tooltip ─────────────────────────────────────────────── */
+    .pb-tooltip {
+      position: fixed;
+      background: var(--dark-dark);
+      border: 1px solid rgba(212,169,100,0.3);
+      padding: 5px 8px;
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px;
+      color: var(--gold-lightest);
+      pointer-events: none;
+      z-index: 1000;
+      white-space: pre-line;
+      line-height: 1.5;
+      max-width: 240px;
+    }
+
+    /* ── Popup ───────────────────────────────────────────────── */
+    .pb-popup-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(4,19,26,0.7);
+      z-index: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pb-popup {
+      background: var(--dark-dark);
+      border: 1px solid rgba(212,169,100,0.3);
+      max-width: 88vw;
+      max-height: 84vh;
+      width: 780px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .pb-popup-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px 10px;
+      border-bottom: 1px solid rgba(212,169,100,0.15);
+      flex-shrink: 0;
+    }
+
+    .pb-popup-title {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 18px; font-weight: 600;
+      color: var(--gold-mid);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .pb-popup-close {
+      margin-left: auto;
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px;
+      color: var(--dark-lightest);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      transition: color 0.15s;
+    }
+    .pb-popup-close:hover { color: var(--gold-mid); }
+
+    .pb-popup-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .pb-popup-chart-wrap {
+      height: 220px;
+      position: relative;
+    }
+    .pb-popup-legend {
+      display: flex; gap: 16px; flex-shrink: 0; padding: 4px 0;
+    }
+    .pb-popup-legend-item {
+      display: flex; align-items: center; gap: 6px;
+      font-family: 'Spiegel', sans-serif; font-size: 12px; color: rgba(212,169,100,0.55);
+    }
+
+    .pb-popup-teams-label {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px; font-weight: 400;
+      color: var(--hextech-mid);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      flex-shrink: 0;
+    }
+
+    .pb-popup-teams {
+      display: flex;
+      gap: 10px;
+    }
+
+    .pb-popup-team {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 8px 10px;
+      background: rgba(1,48,58,0.3);
+      border: 1px solid rgba(212,169,100,0.1);
+    }
+
+    .pb-popup-team-name {
+      font-family: 'BeaufortForLoL', serif;
+      font-size: 13px; font-weight: 600;
+      color: var(--gold-mid);
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pb-popup-team-stat {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 13px; font-weight: 400;
+      color: var(--dark-lightest);
+    }
+
+    .pb-popup-team-stat span {
+      color: var(--hextech-light);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       PLAYSTYLE COMPONENT
+    ═══════════════════════════════════════════════════════════ */
+    .ps-header {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      flex-shrink: 0;
+      margin-bottom: 6px;
+    }
+
+    .ps-view-switcher {
+      display: flex;
+      gap: 4px;
+    }
+
+    .ps-view-btn {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 12px; font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 3px 10px;
+      border: 1px solid rgba(212,169,100,0.2);
+      color: var(--dark-lightest);
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .ps-view-btn.active {
+      border-color: var(--hextech-mid);
+      color: var(--hextech-mid);
+    }
+    .ps-view-btn:hover:not(.active) {
+      border-color: rgba(212,169,100,0.4);
+      color: var(--gold-light);
+    }
+
+    .ps-table-view {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 0;
+    }
+
+    .ps-table-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: row;
+      min-height: 0;
+      gap: 4px;
+    }
+    .ps-table-scroll {
+      flex: 1;
+      overflow-y: scroll;
+      min-height: 0;
+      scrollbar-width: none;
+    }
+    .ps-table-scroll::-webkit-scrollbar { display: none; }
+    .ps-scrollbar-track {
+      width: 4px;
+      flex-shrink: 0;
+      background: rgba(255,255,255,0.07);
+      border-radius: 2px;
+      position: relative;
+    }
+    .ps-scrollbar-thumb {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      background: rgba(212,169,100,0.55);
+      border-radius: 2px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .ps-scrollbar-thumb:hover { background: rgba(212,169,100,0.85); }
+
+    .ps-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .ps-table th {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 12px; font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--hextech-mid);
+      text-align: center;
+      padding: 4px 8px;
+      border-bottom: 1px solid rgba(212,169,100,0.12);
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+      background: #071224;
+      z-index: 1;
+    }
+    .ps-table th:first-child { text-align: left; }
+    .ps-sort-col { cursor: pointer; user-select: none; }
+    .ps-sort-col:hover { color: var(--gold-light); }
+    .ps-sort-icon { font-size: 10px; opacity: 0.5; margin-left: 2px; }
+
+    .ps-table td {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 14px; font-weight: 400;
+      color: var(--gold-lightest);
+      text-align: center;
+      padding: 7px 8px;
+      border-bottom: 1px solid rgba(212,169,100,0.05);
+    }
+    .ps-table td:first-child {
+      text-align: left;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .ps-table tr:hover td { background: rgba(1,48,58,0.2); }
+
+    .ps-table td.ps-na {
+      color: var(--dark-lightest);
+      font-style: italic;
+      font-size: 12px;
+    }
+    .ps-ast {
+      font-size: 11px;
+      color: rgba(230,126,34,0.8);
+      cursor: help;
+      margin-left: 1px;
+      vertical-align: super;
+      line-height: 1;
+    }
+
+    .ps-footnote {
+      font-family: 'Spiegel', sans-serif;
+      font-size: 11px; font-weight: 400;
+      color: var(--dark-lightest);
+      flex-shrink: 0;
+    }
+
+    .ps-radar-view {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      overflow: visible;
+    }
+
+    .ps-radar-svg-wrap {
+      position: absolute;
+      inset: 0;
+      overflow: visible;
+    }
+
+    .ps-radar-svg-wrap svg {
+      display: block;
+      overflow: visible;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       MOTION — Hextech activation system (motion.md)
+       Sequence: frame → glow → lines → content → data → idle
+    ═══════════════════════════════════════════════════════════ */
+
+    /* Page starts dark — entrance sequence reveals it */
+    .page { opacity: 0; }
+
+    /* Subtle scan-line texture over entire page */
+    .page > * { position: relative; z-index: 1; }
+
+    /* Divider: contracted by default, activated by JS adding .div-active */
+    .divider::before { transform: scaleX(0); transform-origin: 100% 50%; }
+    .divider::after  { transform: scaleX(0); transform-origin: 0%   50%; }
+    .divider .gem    { opacity: 0; animation: none; transform: rotate(45deg) scale(0.4); }
+
+    @keyframes gemActivate {
+      0%   { opacity: 0;   transform: rotate(45deg) scale(0.4);  box-shadow: none; }
+      18%  { opacity: 1;   transform: rotate(45deg) scale(1.1);  }
+      30%  { opacity: 0.7; transform: rotate(45deg) scale(0.8);  box-shadow: 0 0 6px 2px rgba(212,169,100,0.35); }
+      58%  { opacity: 1;   transform: rotate(45deg) scale(1.6);  box-shadow: 0 0 16px 5px rgba(212,169,100,0.75); }
+      80%  { transform: rotate(45deg) scale(0.95);               box-shadow: 0 0 4px 1px rgba(212,169,100,0.15); }
+      100% { opacity: 0.5; transform: rotate(45deg) scale(1);    box-shadow: none; }
+    }
+    @keyframes divLineReveal {
+      0%   { transform: scaleX(0);     }
+      14%  { transform: scaleX(0.38);  }
+      30%  { transform: scaleX(0);     }
+      44%  { transform: scaleX(0);     }
+      88%  { transform: scaleX(1.025); }
+      100% { transform: scaleX(1);     }
+    }
+    @keyframes gemPulse {
+      0%,100% { opacity: 0.5; transform: rotate(45deg) scale(1);    }
+      50%      { opacity: 1;   transform: rotate(45deg) scale(1.25); }
+    }
+    .divider.div-active .gem {
+      animation:
+        gemActivate 680ms cubic-bezier(0.16,1,0.3,1) both,
+        gemPulse    4s   ease-in-out infinite 680ms;
+    }
+    .divider.div-active::before {
+      animation: divLineReveal 650ms cubic-bezier(0.16,1,0.3,1) 90ms both;
+      transform-origin: 100% 50%;
+    }
+    .divider.div-active::after {
+      animation: divLineReveal 650ms cubic-bezier(0.16,1,0.3,1) 90ms both;
+      transform-origin: 0% 50%;
+    }
+
+    /* Active split-btn — stabilized energy glow cycle */
+    @keyframes activeGlow {
+      0%,100% { box-shadow: 0 0 0   0 rgba(1,204,185,0);       }
+      50%      { box-shadow: 0 0 10px 1px rgba(1,204,185,0.28); }
+    }
+    .split-btn.active { animation: activeGlow 3s ease-in-out infinite; }
+    .split-btn.active:hover { animation: none; }
+
+    /* Split-btn click ripple */
+    .split-btn { position: relative; overflow: hidden; }
+    .split-btn::after {
+      content: ''; position: absolute; inset: 0;
+      background: rgba(1,204,185,0.2); opacity: 0; pointer-events: none;
+      transition: opacity 0.35s;
+    }
+    .split-btn:active::after { opacity: 1; transition: none; }
+
+    /* Region toggle-btn: active glow */
+    @keyframes regionGlow {
+      0%,100% { box-shadow: 0 0 0 0 rgba(212,169,100,0); }
+      50%      { box-shadow: 0 0 8px 1px rgba(212,169,100,0.18); }
+    }
+    .region-btn.active { animation: regionGlow 4s ease-in-out infinite; }
+    .region-btn.active:hover { animation: none; }
+
+    /* Team card entrance pulse */
+    @keyframes teamCardIn {
+      from { opacity: 0; transform: translateY(6px) scale(0.98); }
+      to   { opacity: 1; transform: translateY(0)   scale(1); }
+    }
+    .team-card-anim { animation: teamCardIn 0.4s cubic-bezier(0.16,1,0.3,1) forwards; opacity: 0; }
+
+    /* Pick/ban row staggered entrance */
+    @keyframes pbRowIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .pb-row-anim { animation: pbRowIn 0.3s ease forwards; opacity: 0; }
+
+    /* Mechanical ghost collapse for leaving champion rows */
+    @keyframes pb-ghost-collapse {
+      0%   { height: 68px; opacity: 1; }
+      70%  { opacity: 0.3; }
+      100% { height: 0px;  opacity: 0; }
+    }
+    .pb-ghost-collapse {
+      animation: pb-ghost-collapse 200ms cubic-bezier(0.4,0,1,1) forwards;
+      overflow: hidden;
+    }
+
+    /* Panel hover — subtle edge illumination */
+    .bottom-panel { transition: box-shadow 0.25s; }
+    .bottom-panel:hover { box-shadow: 0 0 0 1px rgba(1,204,185,0.07) inset; }
+  </style>
+</head>
+<body>
+  <div class="page">
+
+    <!-- ════════════════════════════════════════
+         TOP NAV
+    ════════════════════════════════════════ -->
+    <nav class="topnav">
+      <a href="storyline_motion.html" class="back-link">
+        <svg viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M10 6H2M5 2L1 6l4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+        </svg>
+        Return to Storyline
+      </a>
+      <span class="page-title">Regional Analysis</span>
+    </nav>
+
+    <!-- ════════════════════════════════════════
+         FILTERS
+    ════════════════════════════════════════ -->
+    <section class="filters fr" id="filters">
+
+      <!-- Region filter -->
+      <div class="filter-group">
+        <span class="filter-label">Regions</span>
+        <div class="filter-toggles" id="region-toggles">
+          <button class="toggle-btn region-btn active" data-region="LCK">LCK</button>
+          <button class="toggle-btn region-btn active" data-region="LPL">LPL</button>
+          <button class="toggle-btn region-btn active" data-region="LEC">LEC</button>
+          <button class="toggle-btn region-btn active" data-region="LTA N">LTA N</button>
+          <button class="toggle-btn region-btn active" data-region="LCP">LCP</button>
+        </div>
+        <div class="filter-actions">
+          <button class="action-btn" id="select-all">All</button>
+          <span class="action-sep">·</span>
+          <button class="action-btn" id="deselect-all">None</button>
+        </div>
+      </div>
+
+      <div class="filter-sep"></div>
+
+      <!-- Split filter (single-select) -->
+      <div class="filter-group">
+        <span class="filter-label">Patches</span>
+        <div class="filter-toggles" id="split-toggles">
+          <button class="toggle-btn split-btn active" data-split="all">All Patches</button>
+          <button class="toggle-btn split-btn" data-split="split1">Split 1 · 15.6–15.11</button>
+          <button class="toggle-btn split-btn" data-split="split2">Split 2 · 15.13–15.17</button>
+        </div>
+      </div>
+
+      <!-- Team deep-dive (right-aligned) -->
+      <div class="filter-sep" style="margin-left: auto;"></div>
+      <div class="filter-group">
+        <span class="filter-label">Team</span>
+        <select class="team-select" id="overview-team-select" title="Select team"></select>
+        <button class="deep-dive-btn" id="deep-dive-btn">Deep Dive →</button>
+      </div>
+
+    </section>
+
+    <!-- DIVIDER -->
+    <div class="divider"><span class="gem"></span></div>
+
+    <!-- ════════════════════════════════════════
+         MAIN
+    ════════════════════════════════════════ -->
+    <main class="main">
+
+      <!-- Empty state — message set dynamically based on what's deselected -->
+      <div class="empty-state" id="empty-state" style="display: none;"></div>
+
+      <!-- Dashboard content (hidden when no regions) -->
+      <div class="dashboard-content" id="dashboard-content">
+
+        <!-- SECTION 2: TOP TEAMS -->
+        <h1 class="teams-title">Top Teams</h1>
+        <div class="teams-row" id="teams-row">
+          <!-- cards injected by JS -->
+        </div><!-- /.teams-row -->
+
+        <!-- DIVIDER -->
+        <div class="divider"><span class="gem"></span></div>
+
+        <!-- SECTION 3: PICK/BAN + PLAYSTYLE -->
+        <div class="bottom-section">
+
+          <div class="bottom-panel fr" id="pickban-panel">
+            <span class="panel-title">Champion Draft</span>
+            <!-- Pick/Ban component mounted here by JS -->
+            <div class="pb-wrapper" id="pb-wrapper">
+              <div class="pb-controls">
+                <div class="pb-sort-group">
+                  <button class="pb-sort-btn active" id="pb-sort-pick"><svg class="pb-btn-line" viewBox="0 0 16 6"><line x1="0" y1="3" x2="16" y2="3" stroke="currentColor" stroke-width="1.5"/></svg>Pick Rate</button>
+                  <button class="pb-sort-btn" id="pb-sort-ban"><svg class="pb-btn-line" viewBox="0 0 16 6"><line x1="0" y1="3" x2="16" y2="3" stroke="currentColor" stroke-width="1.5"/></svg>Ban Rate</button>
+                </div>
+                <input class="pb-search" id="pb-search" type="text" placeholder="Search champion…" autocomplete="off"/>
+              </div>
+              <div class="pb-scroll-outer" id="pb-scroll-outer">
+                <div class="pb-scroll" id="pb-scroll">
+                  <!-- rows injected by JS -->
+                </div>
+                <div class="pb-scrollbar-track" id="pb-scrollbar-track">
+                  <div class="pb-scrollbar-thumb" id="pb-scrollbar-thumb"></div>
+                </div>
+              </div>
+              <div class="pb-xaxis-wrap" id="pb-xaxis-wrap">
+                <div class="pb-axis-patches-lbl">Patches</div>
+                <svg id="pb-xaxis-svg"></svg>
+                <div class="pb-axis-region-labels">
+                  <span class="pb-axis-reg-spacer"></span>
+                  <span class="pb-axis-pick-lbl">Pick Δ</span>
+                  <span class="pb-axis-wr-lbl">WR</span>
+                </div>
+                <div class="pb-axis-wr-spacer">WR</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bottom-panel fr" id="playstyle-panel">
+            <div class="ps-header">
+              <span class="panel-title">Playstyle</span>
+              <div class="ps-view-switcher">
+                <button class="ps-view-btn active" id="ps-btn-table" data-view="table">Breakdown</button>
+                <button class="ps-view-btn" id="ps-btn-radar" data-view="radar">Fingerprint</button>
+              </div>
+            </div>
+            <!-- Table view -->
+            <div class="ps-table-view" id="ps-table-view">
+              <div class="ps-table-wrap">
+                <div class="ps-table-scroll" id="ps-table-scroll">
+                  <table class="ps-table" id="ps-table">
+                    <thead>
+                      <tr>
+                        <th class="ps-sort-col" data-sort="region">Region <span class="ps-sort-icon" id="ps-sort-icon-region">↕</span></th>
+                        <th class="ps-sort-col" data-sort="game_length">Game Length <span class="ps-sort-icon" id="ps-sort-icon-game_length">↕</span></th>
+                        <th class="ps-sort-col" data-sort="ckpm">CKPM <span class="ps-sort-icon" id="ps-sort-icon-ckpm">↕</span></th>
+                        <th>Carry Role</th>
+                        <th>Delta Damage</th>
+                        <th>Delta Gold</th>
+                      </tr>
+                    </thead>
+                    <tbody id="ps-tbody"></tbody>
+                  </table>
+                </div>
+                <div class="ps-scrollbar-track" id="ps-scrollbar-track">
+                  <div class="ps-scrollbar-thumb" id="ps-scrollbar-thumb"></div>
+                </div>
+              </div>
+              <div class="ps-footnote"></div>
+            </div>
+            <!-- Radar view -->
+            <div class="ps-radar-view" id="ps-radar-view" style="display:none">
+              <div class="ps-radar-svg-wrap" id="ps-radar-svg-wrap">
+                <svg id="ps-radar-svg"></svg>
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /.bottom-section -->
+
+      </div><!-- /#dashboard-content -->
+
+    </main>
+
+  </div><!-- /.page -->
+
+  <script>
+    /* ════════════════════════════════════════════════════════════════
+       HextechFrame — reused verbatim from storyline.html.
+       STYLE.md frame/border pattern: rectangular containers,
+       L-bracket corner details, double-line on key borders,
+       diamonds on horizontal divider lines only.
+    ════════════════════════════════════════════════════════════════ */
+    class HextechFrame {
+      constructor(el, opts = {}) {
+        this.el = el;
+        this.o = Object.assign({
+          stroke:       '#d4a964',
+          topStroke:    null,
+          bottomStroke: null,
+          leftStroke:   null,
+          rightStroke:  null,
+          cs:   14,
+          ci:    4,
+          ds:    4,
+          midDiamonds:  false,
+          sideDiamonds: false,
+          strokeWeight: 1,
+          innerBorder:  false,
+          ii:    3,
+        }, opts);
+
+        this._svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        Object.assign(this._svg.style, {
+          position: 'absolute', top: '0', left: '0',
+          width: '100%', height: '100%',
+          pointerEvents: 'none',
+          overflow: 'visible',
+          zIndex: '0',
+        });
+        el.appendChild(this._svg);
+
+        this._ro = new ResizeObserver(() => this._draw());
+        this._ro.observe(el);
+        this._draw();
+      }
+
+      _draw() {
+        const W = this.el.offsetWidth;
+        const H = this.el.offsetHeight;
+        if (!W || !H) return;
+
+        const svg = this._svg;
+        svg.innerHTML = '';
+        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+        svg.setAttribute('width', W);
+        svg.setAttribute('height', H);
+
+        const { stroke, cs, ci, ds,
+                midDiamonds, sideDiamonds,
+                strokeWeight, innerBorder, ii } = this.o;
+        const ts = this.o.topStroke    || stroke;
+        const bs = this.o.bottomStroke || stroke;
+        const ls = this.o.leftStroke   || stroke;
+        const rs = this.o.rightStroke  || stroke;
+        const o  = 0.5;
+        const sw = strokeWeight;
+
+        const L = (d, color, w = sw) => {
+          const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          p.setAttribute('d', d);
+          p.setAttribute('stroke', color);
+          p.setAttribute('stroke-width', String(w));
+          p.setAttribute('fill', 'none');
+          svg.appendChild(p);
+        };
+        const D = (cx, cy, sz, color) => {
+          const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          p.setAttribute('d', `M${cx} ${cy-sz}L${cx+sz} ${cy}L${cx} ${cy+sz}L${cx-sz} ${cy}Z`);
+          p.setAttribute('fill', color);
+          p.setAttribute('stroke', 'none');
+          svg.appendChild(p);
+        };
+
+        if (midDiamonds) {
+          L(`M ${o} ${o} L ${W/2-ds-2} ${o}`, ts);
+          L(`M ${W/2+ds+2} ${o} L ${W-o} ${o}`, ts);
+          D(W/2, o, ds, ts);
+        } else {
+          L(`M ${o} ${o} L ${W-o} ${o}`, ts);
+        }
+        if (midDiamonds) {
+          L(`M ${o} ${H-o} L ${W/2-ds-2} ${H-o}`, bs);
+          L(`M ${W/2+ds+2} ${H-o} L ${W-o} ${H-o}`, bs);
+          D(W/2, H-o, ds, bs);
+        } else {
+          L(`M ${o} ${H-o} L ${W-o} ${H-o}`, bs);
+        }
+        if (sideDiamonds) {
+          L(`M ${o} ${o} L ${o} ${H/2-ds-2}`, ls);
+          L(`M ${o} ${H/2+ds+2} L ${o} ${H-o}`, ls);
+          D(o, H/2, ds, ls);
+        } else {
+          L(`M ${o} ${o} L ${o} ${H-o}`, ls);
+        }
+        if (sideDiamonds) {
+          L(`M ${W-o} ${o} L ${W-o} ${H/2-ds-2}`, rs);
+          L(`M ${W-o} ${H/2+ds+2} L ${W-o} ${H-o}`, rs);
+          D(W-o, H/2, ds, rs);
+        } else {
+          L(`M ${W-o} ${o} L ${W-o} ${H-o}`, rs);
+        }
+
+        L(`M ${ci+cs} ${ci} L ${ci} ${ci} L ${ci} ${ci+cs}`, stroke);
+        L(`M ${W-ci-cs} ${ci} L ${W-ci} ${ci} L ${W-ci} ${ci+cs}`, stroke);
+        L(`M ${ci} ${H-ci-cs} L ${ci} ${H-ci} L ${ci+cs} ${H-ci}`, stroke);
+        L(`M ${W-ci} ${H-ci-cs} L ${W-ci} ${H-ci} L ${W-ci-cs} ${H-ci}`, stroke);
+
+        if (innerBorder) {
+          const ib = ii + o;
+          L(`M ${ib+ci} ${ib} L ${W-ib-ci} ${ib}`, ts, 1);
+          L(`M ${ib+ci} ${H-ib} L ${W-ib-ci} ${H-ib}`, bs, 1);
+          L(`M ${ib} ${ib+ci} L ${ib} ${H-ib-ci}`, ls, 1);
+          L(`M ${W-ib} ${ib+ci} L ${W-ib} ${H-ib-ci}`, rs, 1);
+        }
+      }
+
+      /* Line-trace entrance — stroke-dasharray animation per motion.md */
+      animateEntrance(delay = 0, dur = 500) {
+        this._svg.querySelectorAll('path[fill="none"]').forEach((path, i) => {
+          const len = path.getTotalLength();
+          if (!len) return;
+          d3.select(path)
+            .attr('stroke-dasharray', len)
+            .attr('stroke-dashoffset', len)
+            .transition()
+            .delay(delay + i * 18)
+            .duration(dur)
+            .ease(d3.easeCubicOut)
+            .attr('stroke-dashoffset', 0);
+        });
+      }
+    }
+
+    /* ════════════════════════════════════════════════════════════════
+       MOTION SYSTEM — tokens + utilities (motion.md)
+    ════════════════════════════════════════════════════════════════ */
+    const motion = {
+      instant: 80, fast: 180, medium: 450, slow: 900, page: 1200,
+      easePrimary:   d3.easeCubicOut,
+      easeSecondary: d3.easeSinInOut,
+    };
+
+    function fadeIn(el, delay = 0, dur = motion.medium) {
+      d3.select(el).style('opacity', 0)
+        .transition().delay(delay).duration(dur).ease(motion.easePrimary)
+        .style('opacity', 1);
+    }
+
+    function slideUp(el, delay = 0, dur = motion.medium, dy = 8) {
+      d3.select(el).style('opacity', 0).style('transform', `translateY(${dy}px)`)
+        .transition().delay(delay).duration(dur).ease(motion.easePrimary)
+        .style('opacity', 1).style('transform', 'translateY(0px)');
+    }
+
+    function activateDivider(el, delay, onExpand) {
+      setTimeout(() => {
+        el.classList.add('div-active');
+        if (onExpand) setTimeout(onExpand, 400);
+      }, delay);
+    }
+
+    /* Flags: true before filter-triggered renders so cards/rows animate in */
+    let _ovAnimateCards = false;
+    let _ovAnimateRows  = false;
+
+    /* FLIP state for pick/ban reorder */
+    let _pbFlipOldTops = {};
+    let _pbApplyFlip   = false;
+
+    /* FLIP state for playstyle table reorder */
+    let _psFlipOldTops = {};
+    let _psApplyFlip   = false;
+
+    /* Radar mechanical open/close: previous region point positions + last container size */
+    let _radarPrevPts  = {}; // { region: [[x,y], ...] }
+    let _radarPrevSize = { W: 0, H: 0 };
+
+    /* ════════════════════════════════════════════════════════════════
+       DATA — loaded from window.D3_DATA (data/d3_full.js).
+       No fetch() needed — works on file:// without a local server.
+    ════════════════════════════════════════════════════════════════ */
+
+    const SPLIT_PATCHES = {
+      split1: new Set(['15.06','15.07','15.08','15.09','15.10','15.11']),
+      split2: new Set(['15.13','15.14','15.15','15.16','15.17']),
+    };
+    const ALL_VALID_PATCHES = new Set([
+      ...SPLIT_PATCHES.split1, ...SPLIT_PATCHES.split2,
+    ]);
+
+    // Patch coverage from patch.md — games per region per patch
+    const PATCH_COVERAGE = {
+      '15.01': { LCK:49,  LCP:19,  LEC:15,  LPL:43,  'LTA N':0,  note:'LTA N yet to start' },
+      '15.02': { LCK:25,  LCP:16,  LEC:30,  LPL:45,  'LTA N':21, note:'' },
+      '15.03': { LCK:35,  LCP:54,  LEC:39,  LPL:0,   'LTA N':5,  note:'LPL on break, LTA N partial' },
+      '15.04': { LCK:0,   LCP:0,   LEC:0,   LPL:42,  'LTA N':0,  note:'LPL only, all others on break' },
+      '15.05': { LCK:0,   LCP:0,   LEC:0,   LPL:0,   'LTA N':0,  note:'FST only (35 games)' },
+      '15.06': { LCK:24,  LCP:0,   LEC:17,  LPL:60,  'LTA N':0,  note:'LCP and LTA N on break' },
+      '15.07': { LCK:50,  LCP:0,   LEC:31,  LPL:82,  'LTA N':16, note:'LCP on break' },
+      '15.08': { LCK:47,  LCP:19,  LEC:31,  LPL:76,  'LTA N':21, note:'' },
+      '15.09': { LCK:48,  LCP:19,  LEC:27,  LPL:101, 'LTA N':19, note:'' },
+      '15.10': { LCK:53,  LCP:58,  LEC:33,  LPL:15,  'LTA N':15, note:'LPL partial week' },
+      '15.11': { LCK:18,  LCP:0,   LEC:0,   LPL:56,  'LTA N':24, note:'LCP and LEC on break' },
+      '15.12': { LCK:0,   LCP:0,   LEC:0,   LPL:0,   'LTA N':0,  note:'Global off-week pre-MSI' },
+      '15.13': { LCK:0,   LCP:0,   LEC:0,   LPL:0,   'LTA N':0,  note:'MSI (80) and EWC (33) only' },
+      '15.14': { LCK:46,  LCP:10,  LEC:0,   LPL:83,  'LTA N':8,  note:'LEC on break post-MSI' },
+      '15.15': { LCK:48,  LCP:19,  LEC:24,  LPL:81,  'LTA N':20, note:'' },
+      '15.16': { LCK:51,  LCP:28,  LEC:23,  LPL:63,  'LTA N':16, note:'' },
+      '15.17': { LCK:61,  LCP:31,  LEC:27,  LPL:58,  'LTA N':24, note:'WLDs play-ins ran alongside regional play' },
+      '15.18': { LCK:0,   LCP:0,   LEC:9,   LPL:0,   'LTA N':0,  note:'LEC playoffs only' },
+      '15.19': { LCK:0,   LCP:18,  LEC:0,   LPL:0,   'LTA N':25, note:'LCP and LTA N playoffs only' },
+      '15.20': { LCK:0,   LCP:0,   LEC:0,   LPL:0,   'LTA N':0,  note:'WLDs main event only' },
+    };
+    // Patches where 3+ of 5 regions have 0 games — no data points drawn, asterisk shown.
+    const SKIP_PATCHES = new Set(
+      Object.entries(PATCH_COVERAGE)
+        .filter(([, c]) => ['LCK','LCP','LEC','LPL','LTA N'].filter(r => (c[r] || 0) === 0).length >= 3)
+        .map(([p]) => p)
+    );
+
+    // All patches present in the cleaned dataset, sorted numerically
+    const ALL_DATA_PATCHES = [...new Set(window.D3_DATA.presence.map(r => r.patch))]
+      .filter(p => +p.split('.')[1] <= 17)
+      .sort((a, b) => {
+        const [ma, pa] = a.split('.').map(Number);
+        const [mb, pb] = b.split('.').map(Number);
+        return ma !== mb ? ma - mb : pa - pb;
+      });
+
+    // Global min/max for radar axes — computed across all teamPatchMetrics rows
+    // so the chart is stable regardless of how many regions are selected.
+    const RADAR_GLOBAL_RANGES = {};
+    ['avg_ckpm','avg_vspm','avg_minutes'].forEach(key => {
+      const vals = window.D3_DATA.teamPatchMetrics
+        .map(r => r[key]).filter(v => v != null && !isNaN(v) && v > 0);
+      RADAR_GLOBAL_RANGES[key] = { mn: Math.min(...vals), mx: Math.max(...vals) };
+    });
+    {
+      // objectives_sum: client-side sum of available objectives (excludes atakhan for LPL)
+      const vals = window.D3_DATA.teamPatchMetrics.map(r => {
+        const parts = [r.avg_void_grubs, r.avg_heralds, r.avg_dragons, r.avg_barons, r.avg_atakhans];
+        const valid = parts.filter(v => v != null && !isNaN(v));
+        return valid.length > 0 ? valid.reduce((s, v) => s + v, 0) : null;
+      }).filter(v => v != null);
+      RADAR_GLOBAL_RANGES['objectives_sum'] = { mn: Math.min(...vals), mx: Math.max(...vals) };
+    }
+    {
+      // early_aggression: pre-computed in data; NaN for LPL (missing killsat15)
+      const vals = window.D3_DATA.teamPatchMetrics
+        .map(r => r.early_aggression)
+        .filter(v => v != null && !isNaN(v));
+      RADAR_GLOBAL_RANGES['early_aggression'] = { mn: Math.min(...vals), mx: Math.max(...vals) };
+    }
+    {
+      // void_grub_rate: pre-computed in data
+      const vals = window.D3_DATA.teamPatchMetrics
+        .map(r => r.void_grub_rate)
+        .filter(v => v != null && !isNaN(v));
+      RADAR_GLOBAL_RANGES['void_grub_rate'] = { mn: Math.min(...vals), mx: Math.max(...vals) };
+    }
+    {
+      // herald_rate: firstherald_rate; treat 0 as missing (LPL has no herald data)
+      const vals = window.D3_DATA.teamPatchMetrics
+        .map(r => r.firstherald_rate)
+        .filter(v => v != null && !isNaN(v) && v > 0);
+      RADAR_GLOBAL_RANGES['herald_rate'] = { mn: Math.min(...vals), mx: Math.max(...vals) };
+    }
+    {
+      const vals = window.D3_DATA.teamPatchMetrics
+        .map(r => r.firsttower_rate).filter(v => v != null && !isNaN(v));
+      RADAR_GLOBAL_RANGES['first_tower_rate'] = { mn: Math.min(...vals), mx: Math.max(...vals) };
+    }
+    {
+      // gold_diff_at_15: avg_golddiffat15 is always 0 (zero-sum); use winning team's lead instead
+      const vals = window.D3_DATA.teamPatchMetrics
+        .map(r => r.avg_winner_golddiffat15)
+        .filter(v => v != null && !isNaN(v) && v > 0);
+      RADAR_GLOBAL_RANGES['gold_diff_at_15'] = { mn: Math.min(...vals), mx: Math.max(...vals) };
+    }
+    {
+      // resilience: pre-computed resilience_rate in data; NaN for LPL
+      const vals = window.D3_DATA.teamPatchMetrics
+        .map(r => r.resilience_rate)
+        .filter(v => v != null && !isNaN(v));
+      RADAR_GLOBAL_RANGES['resilience'] = { mn: Math.min(...vals), mx: Math.max(...vals) };
+    }
+    {
+      // snowball: pre-computed snowball_rate in data; NaN for LPL
+      const vals = window.D3_DATA.teamPatchMetrics
+        .map(r => r.snowball_rate)
+        .filter(v => v != null && !isNaN(v));
+      RADAR_GLOBAL_RANGES['snowball'] = { mn: Math.min(...vals), mx: Math.max(...vals) };
+    }
+    {
+      // first_tower: win_rate where firsttower == 1 — now pre-computed in data
+      const vals = window.D3_DATA.teamPatchMetrics
+        .map(r => r.firsttower_win_rate)
+        .filter(v => v != null && !isNaN(v));
+      RADAR_GLOBAL_RANGES['first_tower'] = { mn: Math.min(...vals), mx: Math.max(...vals) };
+    }
+
+    const REGION_COLORS = {
+      'LCK':   '#5dade2',
+      'LPL':   '#c0392b',
+      'LEC':   '#8e44ad',
+      'LTA N': '#e67e22',
+      'LCP':   '#27ae60',
+    };
+
+    // ── REGION CARRY / GOLD FUNNEL (from playerProfiles, all patches) ──
+    const REGION_PLAYSTYLE = {};
+    {
+      const POS_ORDER = ['top','jng','mid','bot','sup'];
+      const POS_LABEL = { top: 'Top', jng: 'Jng', mid: 'Mid', bot: 'ADC', sup: 'Sup' };
+      ['LCK','LPL','LEC','LTA N','LCP'].forEach(region => {
+        const players = window.D3_DATA.playerProfiles.filter(p => p.league === region);
+        const byRole = {};
+        players.forEach(p => {
+          if (!byRole[p.position]) byRole[p.position] = { dmg: 0, gold: 0, n: 0 };
+          byRole[p.position].dmg  += p.avg_damageshare;
+          byRole[p.position].gold += p.avg_goldshare;
+          byRole[p.position].n++;
+        });
+        const roles = POS_ORDER
+          .filter(pos => byRole[pos])
+          .map(pos => ({
+            pos,
+            label: POS_LABEL[pos] || pos,
+            dmg:   byRole[pos].dmg  / byRole[pos].n,
+            gold:  byRole[pos].gold / byRole[pos].n,
+          }));
+        REGION_PLAYSTYLE[region] = { roles };
+      });
+    }
+
+    // ── GLOBAL ROLE AVERAGES (for Carry / Gold Funnel delta bars) ──
+    // Computes per-role average damage/gold share across all 5 regions
+    const GLOBAL_ROLE_AVG = {};
+    {
+      const POS_ORDER = ['top','jng','mid','bot','sup'];
+      POS_ORDER.forEach(pos => {
+        const vals = ['LCK','LPL','LEC','LTA N','LCP'].map(region => {
+          const r = REGION_PLAYSTYLE[region];
+          if (!r) return null;
+          const role = r.roles.find(rl => rl.pos === pos);
+          return role ? { dmg: role.dmg, gold: role.gold } : null;
+        }).filter(v => v !== null);
+        GLOBAL_ROLE_AVG[pos] = vals.length > 0 ? {
+          dmg:  vals.reduce((s, v) => s + v.dmg,  0) / vals.length,
+          gold: vals.reduce((s, v) => s + v.gold, 0) / vals.length,
+        } : { dmg: 0, gold: 0 };
+      });
+    }
+
+    // ── TEAM WIN RATES ─────────────────────────────────────────────
+    // Derived from championTeamUsage: sum(wins) / sum(games) gives the
+    // true team win rate because every game contributes exactly 5 picks
+    // (one per player), so the wins/games ratio is preserved when summed.
+    const TEAM_STATS = {};
+    window.D3_DATA.championTeamUsage.forEach(r => {
+      if (!TEAM_STATS[r.teamname])
+        TEAM_STATS[r.teamname] = { league: r.league, wins: 0, games: 0 };
+      TEAM_STATS[r.teamname].wins  += r.wins;
+      TEAM_STATS[r.teamname].games += r.games;
+    });
+    Object.values(TEAM_STATS).forEach(t => {
+      t.winRate    = t.games > 0 ? t.wins / t.games * 100 : 0;
+      t.totalGames = Math.round(t.games / 5); // 5 picks per game → actual games
+    });
+
+    // ── ROSTERS ────────────────────────────────────────────────────
+    // position values from data: top, jng, mid, bot, sup
+    const ROSTERS = {};
+    window.D3_DATA.playerProfiles.forEach(r => {
+      if (!ROSTERS[r.teamname]) ROSTERS[r.teamname] = {};
+      if (!ROSTERS[r.teamname][r.position]) ROSTERS[r.teamname][r.position] = [];
+      ROSTERS[r.teamname][r.position].push(r.playername);
+    });
+
+    // ── PATCH GAME COUNTS (for console logging) ────────────────────
+    const PATCH_GAMES = {};
+    window.D3_DATA.presence.forEach(r => {
+      if (r.league === 'ALL') PATCH_GAMES[r.patch] = r.patch_games;
+    });
+
+    /* ════════════════════════════════════════════════════════════════
+       Filter state
+    ════════════════════════════════════════════════════════════════ */
+    const state = {
+      regions: new Set(['LCK', 'LPL', 'LEC', 'LTA N', 'LCP']),
+      split:   'all',    // 'all' | 'split1' | 'split2'
+    };
+
+    /* ════════════════════════════════════════════════════════════════
+       Render helpers
+    ════════════════════════════════════════════════════════════════ */
+    const POS_ORDER       = ['top', 'jng', 'mid', 'bot', 'sup'];
+    const POS_PLACEHOLDER = ['Top laner', 'Jungler', 'Mid laner', 'Bot carry', 'Support'];
+
+    function renderTeamCard(cardEl, teamName, teamData, roster) {
+      const nameEl = cardEl.querySelector('.team-card-name');
+      nameEl.textContent = teamName;
+      nameEl.classList.remove('placeholder-msg');
+
+      const regionEl = cardEl.querySelector('.team-card-region');
+      regionEl.textContent = teamData.league;
+      regionEl.classList.remove('placeholder-msg');
+      const rc = REGION_COLORS[teamData.league] || '#d4a964';
+      regionEl.style.color       = rc;
+      regionEl.style.borderColor = rc;
+
+      // Players — if a position has multiple players show as "A / B"
+      const playerEls = cardEl.querySelectorAll('.player-name');
+      POS_ORDER.forEach((pos, i) => {
+        const players = roster[pos] || [];
+        if (players.length) {
+          playerEls[i].textContent = players.join(' / ');
+          playerEls[i].classList.remove('placeholder-msg');
+        } else {
+          playerEls[i].textContent = '—';
+          playerEls[i].classList.add('placeholder-msg');
+        }
+      });
+
+      const statEl = cardEl.querySelector('.stat-value');
+      statEl.textContent = `${teamData.winRate.toFixed(0)}%`;
+      statEl.classList.remove('placeholder-msg');
+
+      // Show game count alongside label
+      cardEl.querySelector('.stat-label').textContent =
+        `Win Rate · ${teamData.totalGames}g`;
+
+      const linkEl = cardEl.querySelector('.see-more-link');
+      if (linkEl) linkEl.href = `team_motion.html?team=${encodeURIComponent(teamName)}`;
+    }
+
+    function resetTeamCard(cardEl) {
+      const nameEl = cardEl.querySelector('.team-card-name');
+      nameEl.textContent = '— Team Name —';
+      nameEl.classList.add('placeholder-msg');
+
+      const regionEl = cardEl.querySelector('.team-card-region');
+      regionEl.textContent       = 'RGN';
+      regionEl.style.color       = '';
+      regionEl.style.borderColor = '';
+      regionEl.classList.add('placeholder-msg');
+
+      cardEl.querySelectorAll('.player-name').forEach((el, i) => {
+        el.textContent = POS_PLACEHOLDER[i];
+        el.classList.add('placeholder-msg');
+      });
+
+      const statEl = cardEl.querySelector('.stat-value');
+      statEl.textContent = '—%';
+      statEl.classList.add('placeholder-msg');
+
+      cardEl.querySelector('.stat-label').textContent = 'Win Rate';
+      const linkEl = cardEl.querySelector('.see-more-link');
+      if (linkEl) linkEl.href = 'team_motion.html';
+    }
+
+    function createTeamCard() {
+      const card = document.createElement('div');
+      card.className = 'team-card fr';
+      card.innerHTML = `
+        <div class="team-card-header">
+          <span class="team-card-name placeholder-msg">— Team Name —</span>
+          <span class="team-card-region placeholder-msg">RGN</span>
+        </div>
+        <div class="team-card-body">
+          <div class="team-players">
+            <div class="team-player-row"><img class="lane-icon" src="assets/lane_icons/top.svg" alt="top"><span class="player-name placeholder-msg">Top laner</span></div>
+            <div class="team-player-row"><img class="lane-icon" src="assets/lane_icons/jungle.svg" alt="jungle"><span class="player-name placeholder-msg">Jungler</span></div>
+            <div class="team-player-row"><img class="lane-icon" src="assets/lane_icons/mid.svg" alt="mid"><span class="player-name placeholder-msg">Mid laner</span></div>
+            <div class="team-player-row"><img class="lane-icon" src="assets/lane_icons/adc.svg" alt="adc"><span class="player-name placeholder-msg">Bot carry</span></div>
+            <div class="team-player-row"><img class="lane-icon" src="assets/lane_icons/support.svg" alt="support"><span class="player-name placeholder-msg">Support</span></div>
+          </div>
+          <div class="team-stat-col">
+            <span class="stat-value placeholder-msg">—%</span>
+            <span class="stat-label">Win Rate</span>
+          </div>
+        </div>
+        <div class="team-card-footer"><a href="team.html" class="see-more-link">See more →</a></div>
+      `;
+      new HextechFrame(card, { cs: 12, ci: 4, innerBorder: true });
+      return card;
+    }
+
+    /* ════════════════════════════════════════════════════════════════
+       updateDashboard — called on every filter change
+    ════════════════════════════════════════════════════════════════ */
+    function splitActivePatchSet() {
+      if (state.split === 'split1') return new Set(SPLIT_PATCHES.split1);
+      if (state.split === 'split2') return new Set(SPLIT_PATCHES.split2);
+      return new Set(ALL_DATA_PATCHES); // 'all'
+    }
+
+    function updateDashboard() {
+      sessionStorage.setItem('overview_filters', JSON.stringify({
+        regions: [...state.regions],
+        split: state.split,
+      }));
+
+      const noRegions = state.regions.size === 0;
+      const isEmpty   = noRegions;
+
+      document.getElementById('empty-state').textContent   = noRegions ? 'Select a region to see more.' : '';
+      document.getElementById('empty-state').style.display = isEmpty ? 'flex' : 'none';
+      document.getElementById('dashboard-content').style.display = isEmpty ? 'none' : 'flex';
+
+      // ── Game-count logging (BRIEF.md requirement) ──────────────
+      const activePatchSet = splitActivePatchSet();
+      const totalGames = [...activePatchSet].reduce((s, p) => s + (PATCH_GAMES[p] || 0), 0);
+
+      const regionGameCounts = {};
+      [...state.regions].forEach(region => {
+        const patchTotals = {};
+        window.D3_DATA.presence.forEach(r => {
+          if (r.league === region && activePatchSet.has(r.patch))
+            patchTotals[r.patch] = r.patch_games;
+        });
+        regionGameCounts[region] = Object.values(patchTotals).reduce((s, v) => s + v, 0);
+      });
+
+      console.log(
+        `[Overview] ${totalGames} total games` +
+        ` | regions: ${[...state.regions].join(', ')}` +
+        ` | split: ${state.split}`
+      );
+      Object.entries(regionGameCounts).forEach(([r, n]) => console.log(`  ${r}: ${n} games`));
+
+      if (isEmpty) return;
+
+      // ── Top teams: at least 1 per active region ───────────────
+      // Bayesian-smoothed ranking: (wins + k) / (games + 2k) with k=3.5
+      const bayesScore = t => (t.wins / 5 + 3.5) / (t.totalGames + 7);
+      const orderedRegions = ['LCK','LPL','LEC','LTA N','LCP'].filter(r => state.regions.has(r));
+      const selectedTeamNames = new Set();
+      const teamsList = [];
+
+      // Guarantee at least 1 team per active region (in canonical order)
+      orderedRegions.forEach(region => {
+        const best = Object.entries(TEAM_STATS)
+          .filter(([_, t]) => t.league === region && t.totalGames >= 3)
+          .sort(([_, a], [__, b]) => bayesScore(b) - bayesScore(a));
+        if (best.length > 0) {
+          selectedTeamNames.add(best[0][0]);
+          teamsList.push(best[0]);
+        }
+      });
+
+      // Fill remaining slots with global top teams not already shown
+      const targetCount = Math.max(orderedRegions.length, 4);
+      const allSorted = Object.entries(TEAM_STATS)
+        .filter(([_, t]) => state.regions.has(t.league) && t.totalGames >= 3)
+        .sort(([_, a], [__, b]) => bayesScore(b) - bayesScore(a));
+      for (const [name, data] of allSorted) {
+        if (teamsList.length >= targetCount) break;
+        if (!selectedTeamNames.has(name)) {
+          selectedTeamNames.add(name);
+          teamsList.push([name, data]);
+        }
+      }
+
+      const teamsRow = document.getElementById('teams-row');
+      teamsRow.innerHTML = '';
+      const cardMid = (teamsList.length - 1) / 2;
+      teamsList.forEach(([name, data], ci) => {
+        const card = createTeamCard();
+        renderTeamCard(card, name, data, ROSTERS[name] || {});
+        if (_ovAnimateCards) {
+          card.classList.add('team-card-anim');
+          // Pulse from center outward — cards closer to center appear first
+          card.style.animationDelay = `${Math.abs(ci - cardMid) * 90}ms`;
+        }
+        teamsRow.appendChild(card);
+      });
+
+      _ovAnimateRows = _ovAnimateCards; // carry flag into refreshPickBan
+      refreshPickBan();
+      refreshPlaystyle();
+    }
+
+    /* _pbSnapForFlip — snapshot pick/ban row positions + ghost-collapse leaving rows */
+    function _pbSnapForFlip(champList) {
+      const scroll = document.getElementById('pb-scroll');
+      if (!scroll) return;
+      const st = scroll.scrollTop;
+      _pbFlipOldTops = {};
+      scroll.querySelectorAll('.pb-row[data-champion]').forEach(r => {
+        _pbFlipOldTops[r.dataset.champion] = r.offsetTop - st;
+      });
+      if (champList) {
+        const newSet = new Set(champList);
+        scroll.querySelectorAll('.pb-row[data-champion]').forEach(r => {
+          if (!newSet.has(r.dataset.champion)) {
+            const rect = r.getBoundingClientRect();
+            const ghost = r.cloneNode(true);
+            Object.assign(ghost.style, {
+              position: 'fixed', left: rect.left + 'px', top: rect.top + 'px',
+              width: rect.width + 'px', height: '68px',
+              zIndex: '200', pointerEvents: 'none', margin: '0', boxSizing: 'border-box',
+            });
+            ghost.classList.add('pb-ghost-collapse');
+            document.body.appendChild(ghost);
+            setTimeout(() => { ghost.parentNode && ghost.remove(); }, 260);
+          }
+        });
+      }
+    }
+
+    /* _psSnapForFlip — snapshot playstyle table row positions by region key */
+    function _psSnapForFlip() {
+      const tbody = document.getElementById('ps-tbody');
+      if (!tbody) return;
+      _psFlipOldTops = {};
+      tbody.querySelectorAll('tr[data-region]').forEach(r => {
+        _psFlipOldTops[r.dataset.region] = r.getBoundingClientRect().top;
+      });
+    }
+
+    /* animatedUpdateDashboard — re-triggers dividers, fades only the teams section,
+       FLIP-animates pick/ban rows and playstyle rows, leaves bottom panels live */
+    function animatedUpdateDashboard() {
+      document.querySelectorAll('.divider').forEach(divEl => {
+        divEl.classList.remove('div-active');
+        void divEl.offsetWidth;
+        divEl.classList.add('div-active');
+      });
+
+      const mainEl          = document.querySelector('.main');
+      const teamsTitle      = document.querySelector('.teams-title');
+      const teamsRowEl      = document.getElementById('teams-row');
+      const dashContent     = document.getElementById('dashboard-content');
+      const willBeEmpty     = state.regions.size === 0;
+      const currentlyEmpty  = dashContent && dashContent.style.display === 'none';
+
+      if (willBeEmpty || currentlyEmpty) {
+        // Empty-state transition: fade the whole main so the empty message cross-fades
+        d3.select(mainEl)
+          .transition().duration(motion.fast).ease(motion.easePrimary).style('opacity', 0)
+          .on('end', () => {
+            _ovAnimateCards = true;
+            updateDashboard();
+            d3.select(mainEl)
+              .transition().duration(motion.medium).ease(motion.easePrimary).style('opacity', 1);
+            setTimeout(() => { _ovAnimateCards = false; }, motion.medium + 100);
+          });
+        return;
+      }
+
+      // Normal transition: fade only the teams cards — pick/ban + playstyle stay live
+      d3.select(teamsTitle).transition().duration(motion.fast).ease(motion.easePrimary).style('opacity', 0);
+      d3.select(teamsRowEl).transition().duration(motion.fast).ease(motion.easePrimary).style('opacity', 0)
+        .on('end', () => {
+          // Snapshot FLIP positions immediately before DOM is rebuilt
+          _psSnapForFlip();
+          _pbApplyFlip = true;
+          _psApplyFlip = true;
+          _ovAnimateCards = true;
+          updateDashboard();
+          _pbApplyFlip = false;
+          _psApplyFlip = false;
+          d3.select(teamsTitle).transition().duration(motion.medium).ease(motion.easePrimary).style('opacity', 1);
+          d3.select(teamsRowEl).transition().duration(motion.medium).ease(motion.easePrimary).style('opacity', 1);
+          setTimeout(() => { _ovAnimateCards = false; }, motion.medium + 100);
+        });
+    }
+
+    /* Region toggles */
+    document.querySelectorAll('.region-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const r = btn.dataset.region;
+        if (state.regions.has(r)) {
+          state.regions.delete(r);
+          btn.classList.remove('active');
+        } else {
+          state.regions.add(r);
+          btn.classList.add('active');
+        }
+        animatedUpdateDashboard();
+      });
+    });
+
+    document.getElementById('select-all').addEventListener('click', () => {
+      document.querySelectorAll('.region-btn').forEach(b => {
+        state.regions.add(b.dataset.region);
+        b.classList.add('active');
+      });
+      animatedUpdateDashboard();
+    });
+
+    document.getElementById('deselect-all').addEventListener('click', () => {
+      state.regions.clear();
+      document.querySelectorAll('.region-btn').forEach(b => b.classList.remove('active'));
+      animatedUpdateDashboard();
+    });
+
+    /* Split toggles — single select */
+    document.querySelectorAll('.split-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.split = btn.dataset.split;
+        document.querySelectorAll('.split-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        animatedUpdateDashboard();
+      });
+    });
+
+    /* ════════════════════════════════════════════════════════════════
+       PRECOMPUTED INDEXES
+    ════════════════════════════════════════════════════════════════ */
+
+    // PRESENCE_IDX[league][patch][champion] = { rate, games }
+    const PRESENCE_IDX = {};
+    // PATCH_GAMES_RPK[league][patch] = patch_games
+    const PATCH_GAMES_RPK = {};
+    window.D3_DATA.presence.forEach(r => {
+      if (!PRESENCE_IDX[r.league]) PRESENCE_IDX[r.league] = {};
+      if (!PRESENCE_IDX[r.league][r.patch]) PRESENCE_IDX[r.league][r.patch] = {};
+      PRESENCE_IDX[r.league][r.patch][r.champion] = { rate: r.pick_rate_pct, games: r.games, ban_count: r.ban_count || 0 };
+      if (!PATCH_GAMES_RPK[r.league]) PATCH_GAMES_RPK[r.league] = {};
+      if (!PATCH_GAMES_RPK[r.league][r.patch]) PATCH_GAMES_RPK[r.league][r.patch] = r.patch_games;
+    });
+
+    // CHAMP_TEAM_IDX[champion][teamname] = {teamname, league, games, wins}
+    // Aggregated across all patches so each team appears exactly once per champion.
+    const CHAMP_TEAM_IDX = {};
+    window.D3_DATA.championTeamUsage.forEach(r => {
+      if (!CHAMP_TEAM_IDX[r.champion]) CHAMP_TEAM_IDX[r.champion] = {};
+      if (!CHAMP_TEAM_IDX[r.champion][r.teamname])
+        CHAMP_TEAM_IDX[r.champion][r.teamname] = { teamname: r.teamname, league: r.league, games: 0, wins: 0 };
+      CHAMP_TEAM_IDX[r.champion][r.teamname].games += r.games;
+      CHAMP_TEAM_IDX[r.champion][r.teamname].wins  += r.wins;
+    });
+
+    // CHAMP_REGION_WR[champion][league] = win rate pct (all-time, across selected patches)
+    const CHAMP_REGION_WR = {};
+    window.D3_DATA.championTeamUsage.forEach(r => {
+      if (!CHAMP_REGION_WR[r.champion]) CHAMP_REGION_WR[r.champion] = {};
+      if (!CHAMP_REGION_WR[r.champion][r.league]) CHAMP_REGION_WR[r.champion][r.league] = { games: 0, wins: 0 };
+      CHAMP_REGION_WR[r.champion][r.league].games += r.games;
+      CHAMP_REGION_WR[r.champion][r.league].wins  += r.wins;
+    });
+
+    // METRICS_IDX[league][patch] = full teamPatchMetrics row
+    const METRICS_IDX = {};
+    window.D3_DATA.teamPatchMetrics.forEach(r => {
+      if (!METRICS_IDX[r.league]) METRICS_IDX[r.league] = {};
+      METRICS_IDX[r.league][r.patch] = r;
+    });
+
+    // PATCH_CHANGES uses keys like "15.7" (no leading zero). Normalize "15.06" → "15.6"
+    function normPatchKey(p) {
+      return p.replace(/^(\d+)\.0(\d)$/, '$1.$2');
+    }
+
+    // Champions not present before a given patch
+    const LATE_RELEASE = { 'Yunara': '15.14' };
+
+    // Map data champion names to icon filenames (spaces removed / special chars)
+    const CHAMP_ICON_MAP = {
+      'Aurelion Sol': 'AurelionSol',
+      'Dr. Mundo':    'DrMundo',
+      'Jarvan IV':    'JarvanIV',
+      'Lee Sin':      'LeeSin',
+      'Miss Fortune': 'MissFortune',
+      'Renata Glasc': 'Renata',
+      'Tahm Kench':   'TahmKench',
+      'Twisted Fate': 'TwistedFate',
+      'Xin Zhao':     'XinZhao',
+    };
+    function champIconPath(name) {
+      const key = CHAMP_ICON_MAP[name] || name;
+      return `assets/champion_icons/${key}.png`;
+    }
+
+    function champAvailableInPatch(champion, patch) {
+      const since = LATE_RELEASE[champion];
+      if (!since) return true;
+      return patch >= since;
+    }
+
+    /* ════════════════════════════════════════════════════════════════
+       PICK/BAN DATA HELPERS
+    ════════════════════════════════════════════════════════════════ */
+
+    function getActivePatchItems() {
+      if (state.split === 'split1') {
+        return { items: [...SPLIT_PATCHES.split1], hasBoth: false };
+      }
+      if (state.split === 'split2') {
+        // Include 15.13 even though it has no presence data — shows as skip patch
+        return { items: [...SPLIT_PATCHES.split2], hasBoth: false };
+      }
+      // 'all': all patches from data, with a visual gap between split1 and split2
+      const items = [];
+      for (let i = 0; i < ALL_DATA_PATCHES.length; i++) {
+        const prev = ALL_DATA_PATCHES[i - 1];
+        const curr = ALL_DATA_PATCHES[i];
+        if (prev) {
+          const prevMinor = +prev.split('.')[1];
+          const currMinor = +curr.split('.')[1];
+          if (prevMinor <= 11 && currMinor >= 14) items.push('__gap__');
+        }
+        items.push(curr);
+      }
+      return { items, hasBoth: items.includes('__gap__') };
+    }
+
+    function computeAggPickRates() {
+      const activeRegions = [...state.regions];
+      const activePatchSet = splitActivePatchSet();
+
+      const champPatchGames = {};
+      const patchTotalGames = {};
+
+      activeRegions.forEach(region => {
+        const rp = PRESENCE_IDX[region];
+        if (!rp) return;
+        activePatchSet.forEach(patch => {
+          const pp = rp[patch];
+          if (!pp) return;
+          const pg = PATCH_GAMES_RPK[region]?.[patch] ?? 0;
+          patchTotalGames[patch] = (patchTotalGames[patch] || 0) + pg;
+          Object.entries(pp).forEach(([champ, d]) => {
+            if (!champPatchGames[champ]) champPatchGames[champ] = {};
+            champPatchGames[champ][patch] = (champPatchGames[champ][patch] || 0) + d.games;
+          });
+        });
+      });
+
+      const champRates = {};
+      Object.entries(champPatchGames).forEach(([champ, patches]) => {
+        champRates[champ] = {};
+        Object.entries(patches).forEach(([patch, games]) => {
+          const total = patchTotalGames[patch] || 0;
+          champRates[champ][patch] = total > 0 ? games / total * 100 : 0;
+        });
+      });
+
+      return { champRates, patchTotals: patchTotalGames, champPatchGames };
+    }
+
+    function computeAggBanRates() {
+      const activeRegions = [...state.regions];
+      const activePatchSet = splitActivePatchSet();
+      const champPatchBans = {};
+      const patchTotalGames = {};
+      activeRegions.forEach(region => {
+        const rp = PRESENCE_IDX[region];
+        if (!rp) return;
+        activePatchSet.forEach(patch => {
+          const pp = rp[patch];
+          if (!pp) return;
+          const pg = PATCH_GAMES_RPK[region]?.[patch] ?? 0;
+          patchTotalGames[patch] = (patchTotalGames[patch] || 0) + pg;
+          Object.entries(pp).forEach(([champ, d]) => {
+            if (!champPatchBans[champ]) champPatchBans[champ] = {};
+            champPatchBans[champ][patch] = (champPatchBans[champ][patch] || 0) + (d.ban_count || 0);
+          });
+        });
+      });
+      const champBanRates = {};
+      Object.entries(champPatchBans).forEach(([champ, patches]) => {
+        champBanRates[champ] = {};
+        Object.entries(patches).forEach(([patch, bans]) => {
+          const total = patchTotalGames[patch] || 0;
+          champBanRates[champ][patch] = total > 0 ? bans / total * 100 : 0;
+        });
+      });
+      return { champBanRates, champPatchBans };
+    }
+
+    function computePickBanGaps() {
+      const activeRegions = [...state.regions];
+      const { items } = getActivePatchItems();
+      const patches = items.filter(x => x !== '__gap__');
+      const missingByPatch = {};
+      patches.forEach(patch => {
+        const cov = PATCH_COVERAGE[patch];
+        if (!cov) return;
+        const missing = activeRegions.filter(r => (cov[r] || 0) === 0);
+        if (missing.length > 0) missingByPatch[patch] = missing;
+      });
+      return missingByPatch;
+    }
+
+    /* ════════════════════════════════════════════════════════════════
+       PICK/BAN STATE & FUSE
+    ════════════════════════════════════════════════════════════════ */
+
+    let pbSortMode  = 'pick';
+    let pbQuery     = '';
+    let pbFuse      = null;
+    let pbChampData = null; // cached computed data
+    let pbXScale    = null;
+    let pbYMax      = 0;
+
+    // All champion names from presence data
+    const ALL_CHAMPS = [...new Set(window.D3_DATA.presence
+      .filter(r => r.league !== 'ALL').map(r => r.champion))].sort();
+
+    pbFuse = new Fuse(ALL_CHAMPS.map(c => ({ name: c })), {
+      keys: ['name'], threshold: 0.35
+    });
+
+    /* ════════════════════════════════════════════════════════════════
+       PICK/BAN TOOLTIP
+    ════════════════════════════════════════════════════════════════ */
+
+    let pbTooltipEl = null;
+    function getPBTooltip() {
+      if (!pbTooltipEl) {
+        pbTooltipEl = document.createElement('div');
+        pbTooltipEl.className = 'pb-tooltip';
+        pbTooltipEl.style.display = 'none';
+        document.body.appendChild(pbTooltipEl);
+      }
+      return pbTooltipEl;
+    }
+
+    function showTooltip(html, x, y) {
+      const tt = getPBTooltip();
+      tt.innerHTML = html;
+      tt.style.display = 'block';
+      const ttW = tt.offsetWidth, ttH = tt.offsetHeight;
+      let tx = x + 12, ty = y - ttH / 2;
+      if (tx + ttW > window.innerWidth - 8) tx = x - ttW - 12;
+      if (ty < 8) ty = 8;
+      if (ty + ttH > window.innerHeight - 8) ty = window.innerHeight - ttH - 8;
+      tt.style.left = tx + 'px';
+      tt.style.top  = ty + 'px';
+    }
+
+    function hideTooltip() {
+      getPBTooltip().style.display = 'none';
+    }
+
+    /* ════════════════════════════════════════════════════════════════
+       PICK/BAN POPUP
+    ════════════════════════════════════════════════════════════════ */
+
+    function openChampPopup(champion, champData) {
+      const existing = document.getElementById('pb-popup-overlay');
+      if (existing) existing.remove();
+
+      const overlay = document.createElement('div');
+      overlay.className = 'pb-popup-overlay';
+      overlay.id = 'pb-popup-overlay';
+
+      const popup = document.createElement('div');
+      popup.className = 'pb-popup fr';
+      new HextechFrame(popup, { cs: 14, ci: 4, innerBorder: true });
+
+      // Header
+      const header = document.createElement('div');
+      header.className = 'pb-popup-header';
+
+      const iconImg = document.createElement('img');
+      iconImg.className = 'pb-champ-icon';
+      iconImg.style.cssText = 'width:36px;height:36px;border:1px solid rgba(212,169,100,0.3)';
+      iconImg.src = champIconPath(champion);
+      iconImg.onerror = () => { iconImg.style.display='none'; };
+
+      const titleEl = document.createElement('span');
+      titleEl.className = 'pb-popup-title';
+      titleEl.textContent = champion;
+
+      const closeBtn = document.createElement('button');
+      closeBtn.className = 'pb-popup-close';
+      closeBtn.textContent = '× Close';
+      closeBtn.addEventListener('click', () => overlay.remove());
+
+      header.appendChild(iconImg);
+      header.appendChild(titleEl);
+      header.appendChild(closeBtn);
+
+      // Body
+      const body = document.createElement('div');
+      body.className = 'pb-popup-body';
+
+      // Enlarged chart
+      const chartWrap = document.createElement('div');
+      chartWrap.className = 'pb-popup-chart-wrap';
+      body.appendChild(chartWrap);
+
+      const legendWrap = document.createElement('div');
+      legendWrap.className = 'pb-popup-legend';
+      body.appendChild(legendWrap);
+
+      // Top teams
+      const teamsLabel = document.createElement('div');
+      teamsLabel.className = 'pb-popup-teams-label';
+      teamsLabel.textContent = 'Top Teams with ' + champion;
+      body.appendChild(teamsLabel);
+
+      const teamsRow = document.createElement('div');
+      teamsRow.className = 'pb-popup-teams';
+
+      const teams = Object.values(CHAMP_TEAM_IDX[champion] || {})
+        .filter(t => state.regions.has(t.league))
+        .sort((a, b) => b.games - a.games)
+        .slice(0, 4);
+
+      if (teams.length === 0) {
+        const noData = document.createElement('div');
+        noData.style.cssText = 'font-family:Spiegel,sans-serif;font-size:13px;color:rgba(108,108,100,0.6);text-transform:uppercase;letter-spacing:0.1em';
+        noData.textContent = 'No team data for selected regions';
+        teamsRow.appendChild(noData);
+      } else {
+        teams.forEach(t => {
+          const card = document.createElement('div');
+          card.className = 'pb-popup-team';
+          const wr = t.games > 0 ? (t.wins / t.games * 100).toFixed(0) : '—';
+          card.innerHTML = `
+            <div class="pb-popup-team-name">${t.teamname}</div>
+            <div class="pb-popup-team-stat"><span>${t.games}</span> games picked</div>
+            <div class="pb-popup-team-stat">Win rate: <span>${wr}%</span></div>
+          `;
+          teamsRow.appendChild(card);
+        });
+      }
+      body.appendChild(teamsRow);
+
+      popup.appendChild(header);
+      popup.appendChild(body);
+      overlay.appendChild(popup);
+      document.body.appendChild(overlay);
+
+      overlay.addEventListener('click', e => {
+        if (e.target === overlay) overlay.remove();
+      });
+
+      // Draw enlarged chart
+      requestAnimationFrame(() => {
+        const W = chartWrap.offsetWidth || 600;
+        const H = 220;
+        const { items, hasBoth } = getActivePatchItems();
+        const patches = items.filter(p => p !== '__gap__');
+
+        const margin = { top: 18, right: 10, bottom: 20, left: 28 };
+        const cw = W - margin.left - margin.right;
+        const ch = H - margin.top - margin.bottom;
+
+        const xScale = d3.scalePoint().domain(items).range([0, cw]).padding(0.4);
+        const patchRates = champData ? patches.map(p => champData.rates[p] ?? null).filter(r => r !== null) : [];
+        const patchBanRates = champData?.banRates ? patches.map(p => champData.banRates[p] ?? null).filter(r => r !== null) : [];
+        const yMax = Math.max(...patchRates, ...patchBanRates, 1);
+        const yScale = d3.scaleLinear().domain([0, Math.ceil(yMax / 10) * 10]).range([ch, 0]);
+
+        const svg = d3.select(chartWrap).append('svg')
+          .attr('width', W).attr('height', H);
+        const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+        // Grid lines
+        g.selectAll('.grid-y').data(yScale.ticks(4)).enter().append('line')
+          .attr('class', 'grid-y')
+          .attr('x1', 0).attr('x2', cw)
+          .attr('y1', d => yScale(d)).attr('y2', d => yScale(d))
+          .attr('stroke', 'rgba(255,255,255,0.05)').attr('stroke-dasharray', '3,3');
+
+        // Gap shading
+        if (hasBoth) {
+          const gapX = xScale('__gap__');
+          const step = cw / (items.length - 1) * 0.4;
+          g.append('rect').attr('x', gapX - step).attr('y', 0)
+           .attr('width', step * 2).attr('height', ch)
+           .attr('fill', 'rgba(255,255,255,0.02)');
+        }
+
+        // Patch change markers
+        patches.forEach(patch => {
+          const chKey = normPatchKey(patch);
+          const change = window.PATCH_CHANGES?.[chKey]?.[champion];
+          if (!change) return;
+          const cx = xScale(patch);
+          const color = change.type === 'buff' ? '#27ae60' : change.type === 'nerf' ? '#c0392b' : '#e6b800';
+          g.append('line')
+           .attr('x1', cx).attr('x2', cx).attr('y1', 0).attr('y2', ch)
+           .attr('stroke', color).attr('stroke-width', 1).attr('stroke-dasharray', '2,2').attr('opacity', 0.5);
+          const iconText = change.type === 'buff' ? '▲' : change.type === 'nerf' ? '▼' : '◆';
+          g.append('text').attr('x', cx).attr('y', -4)
+           .attr('text-anchor', 'middle').attr('fill', color)
+           .attr('font-size', 8).text(iconText);
+        });
+
+        // Pick rate line (hextech blue)
+        if (champData) {
+          const lineData = items.map(p => ({ patch: p, rate: p === '__gap__' ? null : (champData.rates[p] ?? null) }));
+          const lineGen = d3.line()
+            .defined(d => d.patch !== '__gap__' && d.rate !== null)
+            .x(d => xScale(d.patch)).y(d => yScale(d.rate))
+            .curve(d3.curveMonotoneX);
+          g.append('path').datum(lineData).attr('d', lineGen)
+           .attr('fill', 'none').attr('stroke', '#009baf').attr('stroke-width', 2);
+          lineData.filter(d => d.patch !== '__gap__' && d.rate !== null).forEach(d => {
+            g.append('circle').attr('cx', xScale(d.patch)).attr('cy', yScale(d.rate)).attr('r', 3)
+             .attr('fill', '#009baf').attr('stroke', '#04131a').attr('stroke-width', 1);
+          });
+
+          // Ban rate line (gold)
+          if (champData.banRates) {
+            const banData = items.map(p => ({ patch: p, rate: p === '__gap__' ? null : (champData.banRates[p] ?? null) }));
+            const banGen = d3.line()
+              .defined(d => d.patch !== '__gap__' && d.rate !== null)
+              .x(d => xScale(d.patch)).y(d => yScale(d.rate))
+              .curve(d3.curveMonotoneX);
+            g.append('path').datum(banData).attr('d', banGen)
+             .attr('fill', 'none').attr('stroke', '#d4a964').attr('stroke-width', 2);
+            banData.filter(d => d.patch !== '__gap__' && d.rate !== null).forEach(d => {
+              g.append('circle').attr('cx', xScale(d.patch)).attr('cy', yScale(d.rate)).attr('r', 3)
+               .attr('fill', '#d4a964').attr('stroke', '#04131a').attr('stroke-width', 1);
+            });
+          }
+
+          // Per-patch transparent overlay rects in popup — combined tooltip on hover
+          const popupStep = xScale.step();
+          patches.forEach(p => {
+            if (!champAvailableInPatch(champion, p)) return;
+            const px      = xScale(p);
+            const pickVal = champData.rates[p] ?? null;
+            const banVal  = champData.banRates ? (champData.banRates[p] ?? null) : null;
+            const chKey   = normPatchKey(p);
+            const change  = window.PATCH_CHANGES?.[chKey]?.[champion];
+            if (pickVal===null && banVal===null && !change) return;
+            const pLabel  = p.replace(/^15\.0?/, '');
+            let tip = `<span style="color:rgba(212,169,100,0.55);font-size:11px;text-transform:uppercase;letter-spacing:0.1em">Patch ${pLabel}</span>`;
+            if (pickVal != null) tip += `\n<span style="color:#009baf">▪ Pick &nbsp;&nbsp;<strong>${pickVal.toFixed(1)}%</strong></span>`;
+            if (banVal  != null) tip += `\n<span style="color:#d4a964">▪ Ban &nbsp;&nbsp;&nbsp;<strong>${banVal.toFixed(1)}%</strong></span>`;
+            if (change) {
+              const cc = change.type==='buff'?'#27ae60':change.type==='nerf'?'#c0392b':'#e6b800';
+              tip += `\n<span style="color:${cc}">▪ ${change.type.charAt(0).toUpperCase()+change.type.slice(1)}: ${change.changes.join(', ')}</span>`;
+            }
+            g.append('rect')
+              .attr('x', px - popupStep/2).attr('y', 0)
+              .attr('width', popupStep).attr('height', ch)
+              .attr('fill', 'none')
+              .style('pointer-events', 'all')
+              .style('cursor', 'crosshair')
+              .on('mouseover', evt => showTooltip(tip, evt.clientX, evt.clientY))
+              .on('mouseout', hideTooltip);
+          });
+        }
+
+        // Y axis
+        g.append('g').call(d3.axisLeft(yScale).ticks(4).tickSize(0).tickFormat(d => d + '%'))
+         .select('.domain').remove();
+        g.selectAll('.tick text').attr('fill', 'rgba(212,169,100,0.5)').attr('font-size', 9).attr('font-family', 'Spiegel');
+
+        // X axis
+        const xAxisG = g.append('g').attr('transform', `translate(0,${ch})`);
+        patches.forEach(p => {
+          xAxisG.append('text').attr('x', xScale(p)).attr('y', 14)
+           .attr('text-anchor', 'middle').attr('fill', 'rgba(212,169,100,0.45)')
+           .attr('font-size', 9).attr('font-family', 'Spiegel').text(p.replace('15.0', '15.').replace('15.', ''));
+        });
+
+        // HTML legend (outside chart area)
+        const hasBanData = champData?.banRates && Object.values(champData.banRates).some(v => v != null);
+        const lgItems = [
+          {color:'#009baf', label:'Pick rate', dash:''},
+          ...(hasBanData ? [{color:'#d4a964', label:'Ban rate', dash:''}] : []),
+        ];
+        legendWrap.innerHTML = lgItems.map(it => `
+          <div class="pb-popup-legend-item">
+            <svg width="20" height="8" style="flex-shrink:0">
+              <line x1="0" y1="4" x2="20" y2="4" stroke="${it.color}" stroke-width="2"${it.dash ? ` stroke-dasharray="${it.dash}"` : ''}/>
+              <circle cx="10" cy="4" r="2.5" fill="${it.color}"/>
+            </svg>
+            <span style="color:${it.color}">${it.label}</span>
+          </div>`).join('');
+      });
+    }
+
+    /* ════════════════════════════════════════════════════════════════
+       PICK/BAN RENDER
+    ════════════════════════════════════════════════════════════════ */
+
+    function refreshPickBan() {
+      const scroll = document.getElementById('pb-scroll');
+      const xaxisWrap = document.getElementById('pb-xaxis-wrap');
+      if (!scroll) return;
+
+      const { champRates, champPatchGames } = computeAggPickRates();
+      const { champBanRates, champPatchBans } = computeAggBanRates();
+      const { items, patches: _p, hasBoth } = (() => {
+        const r = getActivePatchItems();
+        return { ...r, patches: r.items.filter(x => x !== '__gap__') };
+      })();
+      const patches = items.filter(x => x !== '__gap__');
+      const missingByPatch = computePickBanGaps();
+
+      // Sort by total games/bans (desc), then patches with data (desc)
+      function pbCountSort(a, b, patchCountMap) {
+        const gA = patches.reduce((s, p) => s + (patchCountMap[a]?.[p] || 0), 0);
+        const gB = patches.reduce((s, p) => s + (patchCountMap[b]?.[p] || 0), 0);
+        if (gB !== gA) return gB - gA;
+        const pA = patches.filter(p => patchCountMap[a]?.[p]).length;
+        const pB = patches.filter(p => patchCountMap[b]?.[p]).length;
+        return pB - pA;
+      }
+
+      // Champion list with search
+      let champList = [...ALL_CHAMPS];
+      if (pbQuery.trim()) {
+        champList = pbFuse.search(pbQuery).map(r => r.item.name);
+      }
+      champList.sort((a, b) =>
+        pbSortMode === 'ban'
+          ? pbCountSort(a, b, champPatchBans)
+          : pbCountSort(a, b, champPatchGames)
+      );
+
+      // Global y-max across all visible champions (pick + ban)
+      let yMax = 0;
+      champList.forEach(champ => {
+        patches.forEach(p => {
+          const pick = champRates[champ]?.[p] ?? 0;
+          const ban  = champBanRates[champ]?.[p] ?? 0;
+          if (pick > yMax) yMax = pick;
+          if (ban  > yMax) yMax = ban;
+        });
+      });
+      yMax = Math.ceil(Math.max(yMax, 10) / 10) * 10;
+
+      pbChampData = { champRates, champBanRates, items, patches, yMax };
+
+      // Measure chart area width
+      const chartWrapEl = scroll.querySelector('.pb-chart-wrap');
+      let chartW = chartWrapEl ? chartWrapEl.offsetWidth : 300;
+      if (chartW < 50) chartW = 300; // fallback before layout
+
+      const MARGIN = { top: 6, right: 2, bottom: 4, left: 4 };
+      const cw = chartW - MARGIN.left - MARGIN.right;
+      const ch = 68 - MARGIN.top - MARGIN.bottom;
+
+      const xScaleFn = d3.scalePoint().domain(items).range([0, cw]).padding(0.4);
+      const yScaleFn = d3.scaleLinear().domain([0, yMax]).range([ch, 0]);
+      pbXScale = xScaleFn;
+
+      // FLIP snapshot + ghost-collapse for leaving rows
+      if (_pbApplyFlip) {
+        _pbSnapForFlip(champList);
+      }
+
+      // Clear and re-render rows
+      scroll.innerHTML = '';
+
+      champList.forEach((champion, _rowIdx) => {
+        const row = document.createElement('div');
+        row.className = 'pb-row';
+        row.dataset.champion = champion;
+
+        // Champion identity
+        const idDiv = document.createElement('div');
+        idDiv.className = 'pb-champ-id';
+        const img = document.createElement('img');
+        img.className = 'pb-champ-icon';
+        img.src = champIconPath(champion);
+        img.onerror = () => { img.style.opacity = '0.2'; };
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'pb-champ-name';
+        nameSpan.textContent = champion;
+        idDiv.appendChild(img);
+        idDiv.appendChild(nameSpan);
+
+        // Chart
+        const chartDiv = document.createElement('div');
+        chartDiv.className = 'pb-chart-wrap';
+
+        const svg = d3.select(chartDiv).append('svg')
+          .attr('width', chartW).attr('height', 68)
+          .attr('viewBox', `0 0 ${chartW} 68`)
+          .attr('preserveAspectRatio', 'none');
+        const g = svg.append('g').attr('transform', `translate(${MARGIN.left},${MARGIN.top})`);
+
+        // Grid / gap shading
+        if (hasBoth) {
+          const gapX = xScaleFn('__gap__');
+          const halfStep = (cw / items.length) * 0.4;
+          g.append('rect').attr('x', gapX - halfStep).attr('y', 0)
+           .attr('width', halfStep * 2).attr('height', ch)
+           .attr('fill', 'rgba(255,255,255,0.02)');
+          g.append('line').attr('x1', gapX).attr('x2', gapX).attr('y1', 0).attr('y2', ch)
+           .attr('stroke', 'rgba(212,169,100,0.08)').attr('stroke-dasharray', '3,2');
+        }
+
+        // Per-patch data gap shading — consecutive missing patches merged into one rect
+        {
+          const pStep = xScaleFn.step();
+          const halfEdge = pStep * 0.5;
+
+          // Collect missing patches in items order, skip gap sentinel
+          const missingOrdered = items.filter(p => p !== '__gap__' && missingByPatch[p]);
+
+          // Group into contiguous runs (split on __gap__ or any non-missing patch between them)
+          const runs = [];
+          let run = [];
+          missingOrdered.forEach(patch => {
+            if (run.length === 0) {
+              run.push(patch);
+            } else {
+              const prevIdx = items.indexOf(run[run.length - 1]);
+              const currIdx = items.indexOf(patch);
+              const between = items.slice(prevIdx + 1, currIdx);
+              const blocked = between.some(p => p === '__gap__' || !missingByPatch[p]);
+              if (blocked) { runs.push(run); run = [patch]; }
+              else run.push(patch);
+            }
+          });
+          if (run.length > 0) runs.push(run);
+
+          runs.forEach(r => {
+            const x0 = xScaleFn(r[0]) - halfEdge / 2;
+            const x1 = xScaleFn(r[r.length - 1]) + halfEdge / 2;
+            g.append('rect')
+             .attr('x', x0).attr('y', 0)
+             .attr('width', x1 - x0).attr('height', ch)
+             .attr('fill', 'rgba(29,39,48,0.45)');
+          });
+        }
+
+        // Vertical grid from x-axis ticks
+        patches.forEach(p => {
+          g.append('line')
+           .attr('x1', xScaleFn(p)).attr('x2', xScaleFn(p))
+           .attr('y1', 0).attr('y2', ch)
+           .attr('stroke', 'rgba(255,255,255,0.04)').attr('stroke-dasharray', '2,3');
+        });
+
+        // Patch change markers
+        patches.forEach(p => {
+          const chKey = normPatchKey(p);
+          const change = window.PATCH_CHANGES?.[chKey]?.[champion];
+          if (!change) return;
+          const cx = xScaleFn(p);
+          const color = change.type === 'buff' ? '#27ae60' : change.type === 'nerf' ? '#c0392b' : '#e6b800';
+          g.append('line').attr('x1', cx).attr('x2', cx).attr('y1', 0).attr('y2', ch)
+           .attr('stroke', color).attr('stroke-width', 1).attr('stroke-dasharray', '2,2').attr('opacity', 0.4);
+          const iconText = change.type === 'buff' ? '▲' : change.type === 'nerf' ? '▼' : '◆';
+          g.append('text').attr('x', cx).attr('y', 6)
+           .attr('text-anchor', 'middle').attr('fill', color).attr('font-size', 7).text(iconText);
+        });
+
+        // Check if Yunara is not in game for this patch set
+        const notInGame = LATE_RELEASE[champion] &&
+          patches.length > 0 && patches.every(p => !champAvailableInPatch(champion, p));
+
+        const lineData = items.map(p => ({
+          patch: p,
+          rate: (p === '__gap__' || SKIP_PATCHES.has(p) || !champAvailableInPatch(champion, p)) ? null : (champRates[champion]?.[p] ?? null)
+        }));
+
+        if (notInGame) {
+          g.append('text').attr('x', cw / 2).attr('y', ch / 2 + 3)
+           .attr('text-anchor', 'middle').attr('fill', 'rgba(108,108,100,0.45)')
+           .attr('font-size', 9).attr('font-family', 'Spiegel')
+           .text('not in game yet');
+        } else {
+          // Pick rate line (hextech blue)
+          const lineGen = d3.line()
+            .defined(d => d.patch !== '__gap__' && d.rate !== null)
+            .x(d => xScaleFn(d.patch)).y(d => yScaleFn(d.rate))
+            .curve(d3.curveMonotoneX);
+          g.append('path').datum(lineData).attr('d', lineGen)
+           .attr('fill', 'none').attr('stroke', '#009baf').attr('stroke-width', 1.5);
+          lineData.filter(d => d.patch !== '__gap__' && d.rate !== null).forEach(d => {
+            g.append('circle').attr('cx', xScaleFn(d.patch)).attr('cy', yScaleFn(d.rate)).attr('r', 2.5)
+             .attr('fill', '#009baf').attr('stroke', '#04131a').attr('stroke-width', 1);
+          });
+
+          // Ban rate line (gold)
+          const banLineData = items.map(p => ({
+            patch: p,
+            rate: (p === '__gap__' || SKIP_PATCHES.has(p) || !champAvailableInPatch(champion, p)) ? null : (champBanRates[champion]?.[p] ?? null)
+          }));
+          const banLineGen = d3.line()
+            .defined(d => d.patch !== '__gap__' && d.rate !== null)
+            .x(d => xScaleFn(d.patch)).y(d => yScaleFn(d.rate))
+            .curve(d3.curveMonotoneX);
+          g.append('path').datum(banLineData).attr('d', banLineGen)
+           .attr('fill', 'none').attr('stroke', '#d4a964').attr('stroke-width', 1.5);
+          banLineData.filter(d => d.patch !== '__gap__' && d.rate !== null).forEach(d => {
+            g.append('circle').attr('cx', xScaleFn(d.patch)).attr('cy', yScaleFn(d.rate)).attr('r', 2.5)
+             .attr('fill', '#d4a964').attr('stroke', '#04131a').attr('stroke-width', 1);
+          });
+
+          // Per-patch delta (vs previous valid patch)
+          const _pickDelta = {}, _banDelta = {};
+          {
+            let prevPick = null, prevBan = null;
+            patches.forEach(p => {
+              if (SKIP_PATCHES.has(p) || !champAvailableInPatch(champion, p)) return;
+              const pick = champRates[champion]?.[p] ?? null;
+              const ban  = champBanRates[champion]?.[p] ?? null;
+              if (pick !== null && prevPick !== null) _pickDelta[p] = pick - prevPick;
+              if (ban  !== null && prevBan  !== null) _banDelta[p]  = ban  - prevBan;
+              if (pick !== null) prevPick = pick;
+              if (ban  !== null) prevBan  = ban;
+            });
+          }
+
+          // Per-patch transparent overlay — combined tooltip on hover, drawn on top
+          const pStep = xScaleFn.step();
+          patches.forEach(p => {
+            if (SKIP_PATCHES.has(p) || !champAvailableInPatch(champion, p)) return;
+            const px      = xScaleFn(p);
+            const pickVal = champRates[champion]?.[p] ?? null;
+            const banVal  = champBanRates[champion]?.[p] ?? null;
+            const chKey   = normPatchKey(p);
+            const change  = window.PATCH_CHANGES?.[chKey]?.[champion];
+            if (pickVal===null && banVal===null && !change) return;
+            const pLabel  = p.replace(/^15\.0?/, '');
+            let tip = `<span style="color:rgba(212,169,100,0.55);font-size:11px;text-transform:uppercase;letter-spacing:0.1em">Patch ${pLabel}</span>`;
+            if (pickVal != null) {
+              const pd = _pickDelta[p];
+              const ds = pd != null ? `&nbsp;&nbsp;<span style="color:${pd>=0?'#27ae60':'#c0392b'};font-size:12px">${pd>=0?'+':''}${pd.toFixed(1)}</span>` : '';
+              tip += `\n<span style="color:#009baf">▪ Pick &nbsp;&nbsp;<strong>${pickVal.toFixed(1)}%</strong>${ds}</span>`;
+            }
+            if (banVal  != null) {
+              const bd = _banDelta[p];
+              const ds = bd != null ? `&nbsp;&nbsp;<span style="color:${bd>=0?'#27ae60':'#c0392b'};font-size:12px">${bd>=0?'+':''}${bd.toFixed(1)}</span>` : '';
+              tip += `\n<span style="color:#d4a964">▪ Ban &nbsp;&nbsp;&nbsp;<strong>${banVal.toFixed(1)}%</strong>${ds}</span>`;
+            }
+            if (change) {
+              const cc = change.type==='buff'?'#27ae60':change.type==='nerf'?'#c0392b':'#e6b800';
+              tip += `\n<span style="color:${cc}">▪ ${change.type.charAt(0).toUpperCase()+change.type.slice(1)}: ${change.changes.join(', ')}</span>`;
+            }
+            g.append('rect')
+              .attr('x', px - pStep/2).attr('y', 0)
+              .attr('width', pStep).attr('height', ch)
+              .attr('fill', 'none')
+              .style('pointer-events', 'all')
+              .style('cursor', 'crosshair')
+              .on('mouseover', evt => showTooltip(tip, evt.clientX, evt.clientY))
+              .on('mouseout', hideTooltip);
+          });
+        }
+
+
+        // Regional bars (pick rate delta per region)
+        const regDiv = document.createElement('div');
+        regDiv.className = 'pb-regions-wrap';
+
+        const activeRegions = [...state.regions];
+        const allRegionDeltas = activeRegions.map(region => {
+          const rPatch = PRESENCE_IDX[region];
+          if (!rPatch) return { region, delta: null };
+          const rRates = patches.map(p => rPatch[p]?.[champion]?.rate ?? null).filter(r => r !== null);
+          const delta = rRates.length >= 2 ? rRates[rRates.length - 1] - rRates[0] :
+                        rRates.length === 1 ? 0 : null;
+          return { region, delta };
+        });
+
+        // Scale bars to max absolute delta across this champion
+        const absDeltaMax = Math.max(
+          ...allRegionDeltas.map(d => Math.abs(d.delta ?? 0)),
+          1
+        );
+
+        // Win rate gradient: highest → hextech-light, lowest → dim hextech-dark
+        const wrValues = activeRegions.map(r => {
+          const d = CHAMP_REGION_WR[champion]?.[r];
+          return d && d.games > 0 ? d.wins / d.games * 100 : null;
+        }).filter(v => v !== null);
+        const wrMin = wrValues.length ? Math.min(...wrValues) : 0;
+        const wrMax = wrValues.length ? Math.max(...wrValues) : 100;
+        const wrGradient = pct => {
+          if (pct === null) return 'rgba(108,108,100,0.35)';
+          const t = wrMax > wrMin ? (pct - wrMin) / (wrMax - wrMin) : 1;
+          return d3.interpolateRgb('#005566', '#01ccb9')(t);
+        };
+
+        allRegionDeltas.forEach(({ region, delta }) => {
+          const regRow = document.createElement('div');
+          regRow.className = 'pb-reg-row';
+
+          const wrData = CHAMP_REGION_WR[champion]?.[region];
+          const wrPct  = wrData && wrData.games > 0 ? wrData.wins / wrData.games * 100 : null;
+          const wrText = wrPct != null ? wrPct.toFixed(0) + '%' : '—';
+
+          const wrVal = document.createElement('span');
+          wrVal.style.cssText = 'font-family:Spiegel,sans-serif;font-size:10px;font-weight:400;flex-shrink:0;width:28px;text-align:center';
+          wrVal.style.color = wrGradient(wrPct);
+          wrVal.textContent = wrText;
+
+          const lbl = document.createElement('span');
+          lbl.className = 'pb-reg-label';
+          lbl.style.color = REGION_COLORS[region] || '#d4a964';
+          lbl.textContent = region.replace(' N', '');
+
+          const track = document.createElement('div');
+          track.className = 'pb-reg-bar-track';
+
+          // Center zero line always visible as a reference
+          const center = document.createElement('div');
+          center.style.cssText = 'position:absolute;left:50%;top:0;width:1px;height:100%;background:rgba(255,255,255,0.1)';
+          track.appendChild(center);
+
+          if (delta !== null) {
+            const fill = document.createElement('div');
+            fill.className = 'pb-reg-bar-fill';
+            const pct = Math.min(Math.abs(delta) / absDeltaMax * 50, 50);
+            if (delta >= 0) {
+              fill.style.left = '50%';
+              fill.style.width = pct + '%';
+              fill.style.background = REGION_COLORS[region] || '#d4a964';
+            } else {
+              fill.style.right = '50%';
+              fill.style.width = pct + '%';
+              fill.style.background = REGION_COLORS[region] || '#d4a964';
+              fill.style.left = 'auto';
+            }
+            track.appendChild(fill);
+
+            const tipText = `${region}: ${delta >= 0 ? '+' : ''}${delta.toFixed(1)}% pick rate change`;
+            track.addEventListener('mouseover', evt => { evt.stopPropagation(); showTooltip(tipText, evt.clientX, evt.clientY); });
+            track.addEventListener('mouseout', hideTooltip);
+          }
+
+          regRow.appendChild(lbl);
+          regRow.appendChild(track);
+          regRow.appendChild(wrVal);
+          regDiv.appendChild(regRow);
+        });
+
+        // WR column — aggregate win rate across selected regions
+        const wrAgg = [...state.regions].reduce((acc, region) => {
+          const d = CHAMP_REGION_WR[champion]?.[region];
+          if (d) { acc.games += d.games; acc.wins += d.wins; }
+          return acc;
+        }, { games: 0, wins: 0 });
+        const overallWR = wrAgg.games > 0 ? wrAgg.wins / wrAgg.games * 100 : null;
+        const wrDiv = document.createElement('div');
+        wrDiv.className = 'pb-wr';
+        const wrColor = overallWR != null ? (overallWR >= 50 ? '#01ccb9' : 'rgba(192,57,43,0.85)') : 'var(--dark-lightest)';
+        const wrVal = document.createElement('span'); wrVal.className = 'pb-wr-val'; wrVal.style.color = wrColor;
+        wrVal.textContent = overallWR != null ? overallWR.toFixed(0) + '%' : '—';
+        wrDiv.appendChild(wrVal);
+
+        row.appendChild(idDiv);
+        row.appendChild(chartDiv);
+        row.appendChild(regDiv);
+        row.appendChild(wrDiv);
+
+        row.addEventListener('click', () => {
+          openChampPopup(champion, {
+            rates: champRates[champion] || {},
+            banRates: champBanRates[champion] || {},
+          });
+        });
+        row.addEventListener('mouseover', () => row.style.zIndex = '1');
+        row.addEventListener('mouseout', () => { row.style.zIndex = ''; hideTooltip(); });
+
+        if (_ovAnimateRows && !_pbApplyFlip) {
+          row.classList.add('pb-row-anim');
+          row.style.animationDelay = `${Math.min(_rowIdx, 20) * 22}ms`;
+        }
+        scroll.appendChild(row);
+      });
+      _ovAnimateRows = false; // reset after use
+
+      // FLIP apply — slide or expand rows into their new positions
+      if (_pbApplyFlip && Object.keys(_pbFlipOldTops).length) {
+        const st = scroll.scrollTop;
+        const newRowEls = [];
+        scroll.querySelectorAll('.pb-row[data-champion]').forEach(row => {
+          if (_pbFlipOldTops[row.dataset.champion] == null) newRowEls.push(row);
+        });
+
+        if (newRowEls.length > 0) {
+          // New rows entering: mechanical expand from 0-height
+          newRowEls.forEach(row => {
+            row.style.overflow = 'hidden';
+            row.style.height   = '0px';
+            row.style.opacity  = '0';
+          });
+          scroll.getBoundingClientRect(); // force layout
+          newRowEls.forEach((row, i) => {
+            const delay = Math.min(i, 12) * 28;
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+              row.style.transition =
+                `height 240ms cubic-bezier(0.16,1,0.3,1) ${delay}ms,` +
+                `opacity 180ms ease ${delay + 20}ms`;
+              row.style.height  = '68px';
+              row.style.opacity = '1';
+              setTimeout(() => {
+                row.style.height = row.style.overflow = row.style.opacity = row.style.transition = '';
+              }, 260 + delay);
+            }));
+          });
+        } else {
+          // Pure reorder: FLIP slide existing rows to new positions
+          scroll.querySelectorAll('.pb-row[data-champion]').forEach(row => {
+            const oldTop = _pbFlipOldTops[row.dataset.champion];
+            const newTop = row.offsetTop - st;
+            if (oldTop != null && Math.abs(oldTop - newTop) > 2) {
+              row.style.transform  = `translateY(${oldTop - newTop}px)`;
+              row.style.transition = 'none';
+              requestAnimationFrame(() => requestAnimationFrame(() => {
+                row.style.transition = 'transform 300ms cubic-bezier(0.25,0.46,0.45,0.94)';
+                row.style.transform  = 'translateY(0)';
+                setTimeout(() => { row.style.transform = row.style.transition = ''; }, 310);
+              }));
+            }
+          });
+        }
+        _pbFlipOldTops = {};
+      }
+
+      // X-axis SVG — sized to exactly match the chart column width
+      const xaxisSvg = document.getElementById('pb-xaxis-svg');
+      if (xaxisSvg) {
+        d3.select(xaxisSvg).selectAll('*').remove();
+        d3.select(xaxisSvg)
+          .attr('width', chartW)
+          .attr('height', 26)
+          .attr('viewBox', `0 0 ${chartW} 26`);
+        const axisG = d3.select(xaxisSvg).append('g')
+          .attr('transform', `translate(${MARGIN.left},0)`);
+        patches.forEach(p => {
+          const isSkip = SKIP_PATCHES.has(p);
+          const missingRegs = missingByPatch[p] || [];
+          const missingCount = isSkip
+            ? ['LCK','LCP','LEC','LPL','LTA N'].filter(r => (PATCH_COVERAGE[p]?.[r] || 0) === 0).length
+            : missingRegs.length;
+          const label = p.replace(/^15\.0?/, '');
+          const x = xScaleFn(p);
+
+          // Gold scale fades with missing data: 0 missing → bright, more missing → more faded.
+          // Using gold-mid #d4a964 at varying opacity per STYLE.md gold palette.
+          const opacityByMissing = [0.9, 0.65, 0.42, 0.30, 0.23, 0.2];
+          const opacity = opacityByMissing[Math.min(missingCount, opacityByMissing.length - 1)];
+          const fill = `rgba(212,169,100,${opacity})`;
+
+          const labelEl = axisG.append('text').attr('x', x).attr('y', 14)
+            .attr('text-anchor', 'middle')
+            .attr('fill', fill)
+            .attr('font-size', 9)
+            .attr('font-weight', '400')
+            .attr('font-family', 'Spiegel')
+            .text(label);
+
+          if (missingCount > 0) {
+            const cov = PATCH_COVERAGE[p] || {};
+            const tip = isSkip
+              ? `Patch ${p} excluded — ${cov.note || '3+ regions have no data'}`
+              : `Patch ${p} — missing: ${missingRegs.join(', ')}${cov.note ? `\n${cov.note}` : ''}`;
+            const astFill = `rgba(212,169,100,${Math.min(opacity + 0.15, 0.55)})`;
+            labelEl.style('cursor', 'help')
+              .on('mouseover', evt => showTooltip(tip, evt.clientX, evt.clientY))
+              .on('mouseout', hideTooltip);
+            axisG.append('text').attr('x', x + 7).attr('y', 9)
+              .attr('text-anchor', 'middle')
+              .attr('fill', astFill)
+              .attr('font-size', 8)
+              .attr('font-family', 'Spiegel')
+              .text('*')
+              .style('cursor', 'help')
+              .on('mouseover', evt => showTooltip(tip, evt.clientX, evt.clientY))
+              .on('mouseout', hideTooltip);
+          }
+        });
+        if (hasBoth) {
+          axisG.append('text').attr('x', xScaleFn('__gap__')).attr('y', 14)
+           .attr('text-anchor', 'middle').attr('fill', 'rgba(212,169,100,0.2)')
+           .attr('font-size', 8).text('|');
+        }
+      }
+
+      requestAnimationFrame(syncPBScrollbar);
+    }
+
+    /* ════════════════════════════════════════════════════════════════
+       PICK/BAN SEARCH & SORT LISTENERS (added in DOMContentLoaded)
+    ════════════════════════════════════════════════════════════════ */
+
+    function syncPBScrollbar() {
+      const scroller = document.getElementById('pb-scroll');
+      const thumb    = document.getElementById('pb-scrollbar-thumb');
+      const track    = document.getElementById('pb-scrollbar-track');
+      if (!scroller || !thumb || !track) return;
+      const trackH  = track.offsetHeight;
+      const scrollH = scroller.scrollHeight;
+      const clientH = scroller.clientHeight;
+      if (scrollH <= clientH) {
+        thumb.style.height = '100%';
+        thumb.style.top    = '0px';
+        return;
+      }
+      const thumbH = Math.max(24, (clientH / scrollH) * trackH);
+      const thumbT = (scroller.scrollTop / (scrollH - clientH)) * (trackH - thumbH);
+      thumb.style.height = thumbH + 'px';
+      thumb.style.top    = thumbT + 'px';
+    }
+
+    function initPickBanListeners() {
+      document.getElementById('pb-sort-pick').addEventListener('click', () => {
+        pbSortMode = 'pick';
+        document.getElementById('pb-sort-pick').classList.add('active');
+        document.getElementById('pb-sort-ban').classList.remove('active');
+        _pbApplyFlip = true;
+        refreshPickBan();
+        _pbApplyFlip = false;
+      });
+
+      document.getElementById('pb-sort-ban').addEventListener('click', () => {
+        pbSortMode = 'ban';
+        document.getElementById('pb-sort-ban').classList.add('active');
+        document.getElementById('pb-sort-pick').classList.remove('active');
+        _pbApplyFlip = true;
+        refreshPickBan();
+        _pbApplyFlip = false;
+      });
+
+      document.getElementById('pb-search').addEventListener('input', e => {
+        pbQuery = e.target.value;
+        refreshPickBan();
+      });
+
+      new ResizeObserver(() => refreshPickBan()).observe(document.getElementById('pb-scroll-outer'));
+
+      // Custom scrollbar sync
+      const pbScroller = document.getElementById('pb-scroll');
+      if (pbScroller) pbScroller.addEventListener('scroll', syncPBScrollbar);
+      const pbThumb = document.getElementById('pb-scrollbar-thumb');
+      const pbTrack = document.getElementById('pb-scrollbar-track');
+      if (pbThumb && pbTrack && pbScroller) {
+        let startY, startTop;
+        pbThumb.addEventListener('mousedown', e => {
+          e.preventDefault();
+          startY   = e.clientY;
+          startTop = pbScroller.scrollTop;
+          const onMove = ev => {
+            const dy      = ev.clientY - startY;
+            const trackH  = pbTrack.offsetHeight;
+            const thumbH  = pbThumb.offsetHeight;
+            const scrollH = pbScroller.scrollHeight;
+            const clientH = pbScroller.clientHeight;
+            pbScroller.scrollTop = startTop + dy * (scrollH - clientH) / (trackH - thumbH);
+          };
+          const onUp = () => {
+            document.removeEventListener('mousemove', onMove);
+            document.removeEventListener('mouseup', onUp);
+          };
+          document.addEventListener('mousemove', onMove);
+          document.addEventListener('mouseup', onUp);
+        });
+      }
+    }
+
+    function syncScrollbar() {
+      const scroller = document.getElementById('ps-table-scroll');
+      const thumb    = document.getElementById('ps-scrollbar-thumb');
+      const track    = document.getElementById('ps-scrollbar-track');
+      if (!scroller || !thumb || !track) return;
+      const trackH   = track.offsetHeight;
+      const scrollH  = scroller.scrollHeight;
+      const clientH  = scroller.clientHeight;
+      if (scrollH <= clientH) {
+        thumb.style.height = '100%';
+        thumb.style.top    = '0px';
+        return;
+      }
+      const thumbH = Math.max(24, (clientH / scrollH) * trackH);
+      const thumbT = (scroller.scrollTop / (scrollH - clientH)) * (trackH - thumbH);
+      thumb.style.height = thumbH + 'px';
+      thumb.style.top    = thumbT + 'px';
+    }
+
+    function initPlaystyleListeners() {
+      // Sort column headers
+      document.querySelectorAll('.ps-sort-col').forEach(th => {
+        th.addEventListener('click', () => {
+          const f = th.dataset.sort;
+          if (f === 'region') {
+            psSort.field = null;
+            psSort.dir = 'asc';
+          } else if (psSort.field === f) {
+            psSort.dir = psSort.dir === 'asc' ? 'desc' : 'asc';
+          } else {
+            psSort.field = f;
+            psSort.dir = 'asc';
+          }
+          _psSnapForFlip();
+          _psApplyFlip = true;
+          refreshPlaystyle();
+          _psApplyFlip = false;
+        });
+      });
+
+      document.querySelectorAll('.ps-view-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          psView = btn.dataset.view;
+          document.querySelectorAll('.ps-view-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('ps-table-view').style.display = psView === 'table' ? 'flex' : 'none';
+          document.getElementById('ps-radar-view').style.display = psView === 'radar' ? 'flex' : 'none';
+          if (psView === 'radar') requestAnimationFrame(() => refreshPlaystyle());
+        });
+      });
+
+      // Sync custom scrollbar on scroll
+      const scroller = document.getElementById('ps-table-scroll');
+      if (scroller) scroller.addEventListener('scroll', syncScrollbar);
+
+      // Drag-to-scroll on the thumb
+      const thumb = document.getElementById('ps-scrollbar-thumb');
+      const track = document.getElementById('ps-scrollbar-track');
+      if (thumb && track && scroller) {
+        let startY, startTop;
+        thumb.addEventListener('mousedown', e => {
+          e.preventDefault();
+          startY   = e.clientY;
+          startTop = scroller.scrollTop;
+          const onMove = ev => {
+            const dy      = ev.clientY - startY;
+            const trackH  = track.offsetHeight;
+            const thumbH  = thumb.offsetHeight;
+            const scrollH = scroller.scrollHeight;
+            const clientH = scroller.clientHeight;
+            scroller.scrollTop = startTop + dy * (scrollH - clientH) / (trackH - thumbH);
+          };
+          const onUp = () => {
+            document.removeEventListener('mousemove', onMove);
+            document.removeEventListener('mouseup', onUp);
+          };
+          document.addEventListener('mousemove', onMove);
+          document.addEventListener('mouseup', onUp);
+        });
+      }
+
+      // Delegated tooltip for any [data-tip] element in the table (asterisk OR its label)
+      const tbody = document.getElementById('ps-tbody');
+      if (tbody) {
+        tbody.addEventListener('mouseover', e => {
+          const el = e.target.closest('[data-tip]');
+          if (el) showTooltip(el.dataset.tip, e.clientX, e.clientY);
+        });
+        tbody.addEventListener('mouseout', e => {
+          if (e.target.closest('[data-tip]')) hideTooltip();
+        });
+      }
+    }
+
+    /* ════════════════════════════════════════════════════════════════
+       PLAYSTYLE COMPONENT
+    ════════════════════════════════════════════════════════════════ */
+
+    const ALL_REGIONS = ['LCK', 'LPL', 'LEC', 'LTA N', 'LCP'];
+
+    function computePlaystyleMetrics() {
+      const activeSet = new Set(state.regions);
+      const activePatchSet = splitActivePatchSet();
+      const allPatches = [...activePatchSet];
+
+      // Patches missing for ALL selected regions
+      const globalMissingPatches = allPatches.filter(patch =>
+        ![...activeSet].some(region => !!METRICS_IDX[region]?.[patch])
+      );
+      const globalMissingSet = new Set(globalMissingPatches);
+
+      const missingRegions = [];
+      // regionMissingPatches[region] = patches in allPatches that are missing only for this region
+      const regionMissingPatches = {};
+
+      // Compute metrics for ALL regions so the table always shows all 5.
+      // inactive regions use the same patch filter but are flagged with active:false.
+      const data = ALL_REGIONS.map(region => {
+        const isActive = activeSet.has(region);
+        const patches = [];
+        const missing = [];
+        activePatchSet.forEach(patch => {
+          const m = METRICS_IDX[region]?.[patch];
+          if (m) patches.push(m);
+          else if (!globalMissingSet.has(patch)) missing.push(patch);
+        });
+        if (patches.length === 0) {
+          if (isActive) missingRegions.push(region);
+          return { region, active: isActive, noData: true };
+        }
+        if (missing.length > 0 && isActive) regionMissingPatches[region] = missing;
+
+        // avg skips null and NaN values; returns null when no valid values exist
+        const avg = key => {
+          const vals = patches.map(p => p[key]).filter(v => v != null && !isNaN(v));
+          return vals.length > 0 ? vals.reduce((s, v) => s + v, 0) / vals.length : null;
+        };
+
+        // Pre-computed fields; null for LPL where source data is missing
+        const early_aggression = avg('early_aggression');
+        // gold_diff_at_15: avg_golddiffat15 is zero-sum at league level (always 0);
+        // BRIEF specifies mean(golddiffat15) where result == 1 → avg_winner_golddiffat15
+        const gold_diff_at_15  = avg('avg_winner_golddiffat15');
+        const resilience       = avg('resilience_rate');
+        const snowball         = avg('snowball_rate');
+        // first_tower: win_rate where firsttower == 1 — now pre-computed in data
+        const first_tower      = avg('firsttower_win_rate');
+        // objectives: computed client-side per BRIEF; track each component for missing footnotes
+        const OBJ_COMPONENTS = [
+          { key: 'avg_void_grubs', label: 'Void Grubs' },
+          { key: 'avg_heralds',    label: 'Heralds' },
+          { key: 'avg_dragons',    label: 'Dragons' },
+          { key: 'avg_barons',     label: 'Barons' },
+          { key: 'avg_atakhans',   label: 'Atakhan' },
+        ];
+        const obj_detail = OBJ_COMPONENTS.map(c => ({ ...c, val: avg(c.key) }));
+        const obj_valid  = obj_detail.filter(c => c.val != null);
+        const objectives_sum     = obj_valid.length > 0 ? obj_valid.reduce((s, c) => s + c.val, 0) : null;
+        const objectives_missing = obj_detail.filter(c => c.val == null).map(c => c.label);
+        const objectives_excl_atakhan = objectives_missing.includes('Atakhan');
+        return {
+          region,
+          active: isActive,
+          avg_minutes:           avg('avg_minutes'),
+          avg_kpm:               avg('avg_kpm'),
+          avg_ckpm:              avg('avg_ckpm'),
+          avg_vspm:              avg('avg_vspm'),
+          avg_dragons:           avg('avg_dragons'),
+          avg_barons:            avg('avg_barons'),
+          avg_towers:            avg('avg_towers'),
+          objectives_sum,
+          objectives_missing,
+          objectives_excl_atakhan,
+          early_aggression,
+          gold_diff_at_15,
+          resilience,
+          snowball,
+          first_tower,
+        };
+      });
+
+      // Active regions first, inactive after — preserve original order within each group.
+      data.sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0));
+
+      return { data, missingRegions, globalMissingPatches, regionMissingPatches };
+    }
+
+    let psView = 'table'; // 'table' | 'radar'
+    let psSort = { field: null, dir: 'asc' };
+
+    // ── TABLE CELL HELPERS ──────────────────────────────────────
+    function psBarCell(value, mn, mx, unit = '', color = 'var(--hextech-mid)') {
+      if (value == null || isNaN(value)) return `<span style="color:var(--dark-lightest);font-style:italic;font-size:12px">—</span>`;
+      const pct = Math.min(100, Math.max(0, (value - mn) / (mx - mn) * 100)).toFixed(0);
+      return `<div style="display:flex;flex-direction:column;align-items:flex-start;gap:3px">
+        <span style="font-size:12px;color:var(--gold-lightest);white-space:nowrap">${value.toFixed(1)}${unit}</span>
+        <div style="width:72px;height:3px;background:rgba(255,255,255,0.06);position:relative">
+          <div style="position:absolute;left:0;top:0;height:100%;width:${pct}%;background:${color}"></div>
+        </div>
+      </div>`;
+    }
+
+    // Five role bars for Carry / Gold Funnel — one bar per role, highest highlighted in region color.
+    function psRoleValues(roles, valueKey, regionColor) {
+      if (!roles || roles.length === 0) return `<span style="color:var(--dark-lightest)">—</span>`;
+      const vals = roles.map(r => ({ ...r, val: r[valueKey] || 0 }));
+      const maxVal = Math.max(...vals.map(r => r.val));
+      if (maxVal === 0) return `<span style="color:var(--dark-lightest)">—</span>`;
+      return `<div style="display:flex;flex-direction:column;gap:3px;padding:2px 0;text-align:left">` +
+        vals.map(r => {
+          const isMax = r.val === maxVal;
+          const barColor  = isMax ? regionColor : 'rgba(255,255,255,0.14)';
+          const textColor = isMax ? regionColor : 'rgba(243,226,210,0.45)';
+          const barW = (r.val / maxVal * 100).toFixed(1);
+          return `<div style="display:flex;align-items:center;gap:4px">
+            <span style="font-size:11px;color:${textColor};width:20px;flex-shrink:0;text-align:right;font-weight:${isMax?600:400}">${r.label}</span>
+            <div style="width:60px;height:3px;background:rgba(255,255,255,0.06);position:relative;flex-shrink:0">
+              <div style="position:absolute;left:0;top:0;height:100%;width:${barW}%;background:${barColor}"></div>
+            </div>
+            <span style="font-size:11px;color:${textColor};width:22px;flex-shrink:0;font-weight:${isMax?600:400}">${r.val.toFixed(0)}%</span>
+          </div>`;
+        }).join('') +
+      `</div>`;
+    }
+
+    // Carry Role: show the role with highest damage share
+    function psCarryRoleCell(roles) {
+      if (!roles || !roles.length) return `<span style="color:var(--dark-lightest)">—</span>`;
+      const top2 = [...roles].sort((a, b) => b.dmg - a.dmg).slice(0, 2);
+      return top2.map((r, i) =>
+        `<div style="display:flex;align-items:center;gap:4px;justify-content:center${i > 0 ? ';margin-top:3px' : ''}">
+          <span style="color:var(--gold-lightest);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:0.06em">${r.label}</span>
+          <span style="color:rgba(243,226,210,0.4);font-size:11px">${r.dmg.toFixed(1)}%</span>
+        </div>`
+      ).join('');
+    }
+
+    // Delta bars: each role's damage/gold share vs all-region average (BRIEF: stacked delta from avg)
+    function psRoleDeltaValues(roles, valueKey, regionColor) {
+      if (!roles || !roles.length) return `<span style="color:var(--dark-lightest)">—</span>`;
+      const POS_ORDER = ['top','jng','mid','bot','sup'];
+      const deltas = POS_ORDER.map(pos => {
+        const role = roles.find(r => r.pos === pos);
+        if (!role) return null;
+        const avg = GLOBAL_ROLE_AVG[pos]?.[valueKey] ?? role[valueKey];
+        return { ...role, delta: avg - role[valueKey] };
+      }).filter(Boolean);
+      if (!deltas.length) return `<span style="color:var(--dark-lightest)">—</span>`;
+      const maxAbs = Math.max(...deltas.map(d => Math.abs(d.delta)), 0.5);
+      const half = 30; // px — half of bar track
+      return `<div style="display:flex;flex-direction:column;gap:2px;padding:2px 0">` +
+        deltas.map(d => {
+          const isPos = d.delta >= 0;
+          const w = (Math.abs(d.delta) / maxAbs * half).toFixed(1);
+          const sign = isPos ? '+' : '';
+          const opacity = isPos ? 1 : 0.45;
+          return `<div style="display:flex;align-items:center;gap:3px">
+            <span style="font-size:11px;color:rgba(243,226,210,0.5);width:20px;flex-shrink:0;text-align:right">${d.label}</span>
+            <div style="width:${half*2}px;height:3px;background:rgba(255,255,255,0.06);position:relative;flex-shrink:0">
+              <div style="position:absolute;${isPos?'left:50%':'right:50%;left:auto'};top:0;height:100%;width:${w}px;background:${regionColor};opacity:${opacity}"></div>
+              <div style="position:absolute;left:50%;top:0;margin-left:-0.5px;width:1px;height:100%;background:rgba(255,255,255,0.2)"></div>
+            </div>
+            <span style="font-size:11px;color:${regionColor};opacity:${opacity};width:26px;flex-shrink:0">${sign}${d.delta.toFixed(1)}%</span>
+          </div>`;
+        }).join('') +
+      `</div>`;
+    }
+
+    function refreshPlaystyle() {
+      const tbody = document.getElementById('ps-tbody');
+      const radarWrap = document.getElementById('ps-radar-svg-wrap');
+      if (!tbody || !radarWrap) return;
+
+      const { data, missingRegions } = computePlaystyleMetrics();
+
+      // Apply sort within active group and inactive group independently
+      if (psSort.field) {
+        const sortFn = (a, b) => {
+          const na = psSort.dir === 'asc' ? Infinity : -Infinity;
+          const av = psSort.field === 'game_length' ? (a.avg_minutes ?? na) : (a.avg_ckpm ?? na);
+          const bv = psSort.field === 'game_length' ? (b.avg_minutes ?? na) : (b.avg_ckpm ?? na);
+          return psSort.dir === 'asc' ? av - bv : bv - av;
+        };
+        const active   = data.filter(d =>  d.active);
+        const inactive = data.filter(d => !d.active);
+        active.sort(sortFn);
+        inactive.sort(sortFn);
+        data.length = 0;
+        active.forEach(d => data.push(d));
+        inactive.forEach(d => data.push(d));
+      }
+
+      // Update sort icon indicators
+      ['region','game_length','ckpm'].forEach(f => {
+        const el = document.getElementById(`ps-sort-icon-${f}`);
+        if (el) el.textContent = psSort.field === f ? (psSort.dir === 'asc' ? '↑' : '↓') : '↕';
+      });
+
+      // activeData: selected regions with actual data — used for radar and footnotes.
+      const activeData = data.filter(r => r.active && !r.noData);
+
+      // Variables used by radar tooltip logic below.
+      const missingAggression  = activeData.filter(r => r.early_aggression === null).map(r => r.region);
+      const missingGoldDiff    = activeData.filter(r => r.gold_diff_at_15  === null).map(r => r.region);
+      const missingResilience  = activeData.filter(r => r.resilience       === null).map(r => r.region);
+      const missingSnowball    = activeData.filter(r => r.snowball         === null).map(r => r.region);
+      const objExclAtakhan     = activeData.filter(r => r.objectives_excl_atakhan).map(r => r.region);
+      const lplMissing = ['LPL'].filter(r =>
+        missingAggression.includes(r) || missingGoldDiff.includes(r) ||
+        missingResilience.includes(r) || missingSnowball.includes(r)
+      );
+
+      // ── Metrics Table ──────────────────────────────────────────
+      tbody.innerHTML = '';
+
+      let separatorInserted = false;
+      data.forEach(r => {
+        // Visual separator before the first inactive (deselected) region
+        if (!r.active && !separatorInserted) {
+          separatorInserted = true;
+          const sepTr = document.createElement('tr');
+          sepTr.innerHTML = '<td colspan="6" style="padding:7px 0 5px"><div style="height:1px;background:rgba(212,169,100,0.08)"></div></td>';
+          tbody.appendChild(sepTr);
+        }
+
+        const tr = document.createElement('tr');
+        tr.dataset.region = r.region;
+        const color = REGION_COLORS[r.region] || '#d4a964';
+        const isInactive = !r.active;
+        // Inactive rows: slightly lighter neutral dark bg, reduced opacity
+        const bg   = isInactive ? 'rgba(42,46,55,0.22)' : 'rgba(1,48,58,0.18)';
+        const fade = isInactive ? 0.55 : 1;
+        tr.style.cssText = `background:${bg};opacity:${fade}`;
+        const ps = REGION_PLAYSTYLE[r.region] || {};
+
+        if (r.noData) {
+          tr.innerHTML = `
+            <td style="color:${color};font-weight:600;vertical-align:middle">${r.region}</td>
+            <td class="ps-na" colspan="5">${r.active ? 'No data for selected filter' : '—'}</td>
+          `;
+        } else {
+          tr.innerHTML = `
+            <td style="color:${color};font-weight:600;vertical-align:middle">${r.region}</td>
+            <td style="vertical-align:middle;text-align:left">${psBarCell(r.avg_minutes, 0, 50, 'm')}</td>
+            <td style="vertical-align:middle;text-align:left">${psBarCell(r.avg_ckpm, 0, 1, '')}</td>
+            <td style="vertical-align:middle;text-align:center">${psCarryRoleCell(ps.roles)}</td>
+            <td style="vertical-align:top;padding-top:4px">${psRoleDeltaValues(ps.roles, 'dmg', color)}</td>
+            <td style="vertical-align:top;padding-top:4px">${psRoleDeltaValues(ps.roles, 'gold', color)}</td>
+          `;
+        }
+        tbody.appendChild(tr);
+      });
+
+      requestAnimationFrame(syncScrollbar);
+
+      // FLIP apply for playstyle table rows
+      if (_psApplyFlip && Object.keys(_psFlipOldTops).length) {
+        tbody.querySelectorAll('tr[data-region]').forEach(row => {
+          const oldTop = _psFlipOldTops[row.dataset.region];
+          if (oldTop == null) return;
+          const newTop = row.getBoundingClientRect().top;
+          const dy = oldTop - newTop;
+          if (Math.abs(dy) < 2) return;
+          row.style.transform  = `translateY(${dy}px)`;
+          row.style.transition = 'none';
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            row.style.transition = 'transform 280ms cubic-bezier(0.25,0.46,0.45,0.94)';
+            row.style.transform  = 'translateY(0)';
+            setTimeout(() => { row.style.transform = row.style.transition = ''; }, 290);
+          }));
+        });
+        _psFlipOldTops = {};
+      }
+
+      // ── Radar Chart (only when visible) ───────────────────────
+      if (psView !== 'radar') {
+        _radarPrevPts  = {}; // invalidate stale radar state when not rendering
+        return;
+      }
+
+      const radarSvgEl = document.getElementById('ps-radar-svg');
+
+      // Snapshot previous state for mechanical open/close animation
+      const prevRegionPts = _radarPrevPts;
+      const containerW_now = radarWrap.offsetWidth  || 300;
+      const containerH_now = radarWrap.offsetHeight || 300;
+      const sizeUnchanged = Math.abs(containerW_now - _radarPrevSize.W) < 4 &&
+                            Math.abs(containerH_now - _radarPrevSize.H) < 4;
+
+      d3.select(radarSvgEl).selectAll('*').remove();
+
+      if (activeData.length === 0) {
+        _radarPrevPts  = {};
+        _radarPrevSize = { W: containerW_now, H: containerH_now };
+        return;
+      }
+
+      if (containerW_now < 20 || containerH_now < 20) return;
+
+      const W = containerW_now, H = containerH_now;
+      const radius = Math.max(Math.min(W / 2, H / 2) - 18, 60);
+
+      // Full-data axes first [0–3], then LPL-limited axes grouped together [4–7] — per BRIEF.
+      const radarAxes = [
+        { key: 'avg_vspm',        label: 'Vision',           higher: 1,
+          desc: 'Vision score per minute — how much a region invests in ward coverage and map awareness.',
+          calc: 'mean(vspm)' },
+        { key: 'avg_minutes',     label: 'Game Length',      higher: 1,
+          desc: 'Average game duration in minutes — longer games suggest methodical, late-scaling playstyles.',
+          calc: 'mean(gamelength / 60)' },
+        { key: 'first_tower',     label: '1st Tower',        higher: 1,
+          desc: 'How often the team that takes first tower wins. High values mean structure control is a reliable path to victory.',
+          calc: 'win_rate where firsttower == 1' },
+        { key: 'objectives_sum',  label: 'Objectives',       higher: 1,
+          desc: 'Total neutral objectives secured per game (void grubs + heralds + dragons + barons + atakhans). LPL excludes Atakhan.',
+          calc: 'avg_void_grubs + avg_heralds + avg_dragons + avg_barons + avg_atakhans' },
+        { key: 'early_aggression',label: 'Aggression',       higher: 1,
+          desc: 'Share of total kills that happen before 15 minutes — reflects how front-loaded a region\'s playstyle is.',
+          calc: 'mean(killsat15 / teamkills) per game' },
+        { key: 'gold_diff_at_15', label: 'Gold Lead',        higher: 1,
+          desc: 'Average gold advantage the winning team holds at 15 min — higher means winning teams open large early leads.',
+          calc: 'mean(golddiffat15) where result == 1' },
+        { key: 'snowball',        label: 'Close-Out',        higher: 1,
+          desc: 'How often teams ahead by 1500+ gold at 15 min go on to win — high values mean leads are decisive.',
+          calc: 'win_rate where golddiffat15 > 1500' },
+        { key: 'resilience',      label: 'Deficit Recovery', higher: 1,
+          desc: 'How often teams behind by 1500+ gold at 15 min still win — high values mean more comebacks.',
+          calc: 'win_rate where golddiffat15 < −1500' },
+      ];
+      const N = radarAxes.length;
+
+      // Track which axes have any null region data
+      const axisHasMissing = ax => activeData.some(r => r[ax.key] == null);
+
+      // Build partial-data tooltip message
+      const partialLines = [];
+      missingRegions.forEach(r => partialLines.push(`${r}: no data for this filter`));
+      if (lplMissing.length > 0) {
+        const missingNames = [];
+        if (missingGoldDiff.some(r => lplMissing.includes(r)))   missingNames.push('gold lead');
+        if (missingAggression.some(r => lplMissing.includes(r))) missingNames.push('aggression');
+        if (missingResilience.some(r => lplMissing.includes(r))) missingNames.push('close-out rate');
+        if (missingSnowball.some(r => lplMissing.includes(r)))   missingNames.push('deficit recovery');
+        partialLines.push(`${lplMissing.join(', ')}: ${missingNames.join(', ')} unavailable`);
+      }
+      if (objExclAtakhan.length > 0)
+        partialLines.push(`${objExclAtakhan.join(', ')}: objectives exclude Atakhan`);
+      const hasPartial = partialLines.length > 0;
+      const partialMsg = partialLines.join('\n');
+
+      const normed = activeData.map(r => {
+        const vals = {};
+        radarAxes.forEach(ax => { vals[ax.key] = r[ax.key]; });
+        return { region: r.region, vals };
+      });
+
+      // Normalize; null values map to 0 (center of chart)
+      radarAxes.forEach(ax => {
+        const { mn, mx } = RADAR_GLOBAL_RANGES[ax.key] || { mn: 0, mx: 1 };
+        const range = mx - mn || 1;
+        normed.forEach(r => {
+          if (r.vals[ax.key] == null) { r.vals[ax.key] = 0; return; }
+          const norm = Math.min(1, Math.max(0, (r.vals[ax.key] - mn) / range));
+          r.vals[ax.key] = ax.higher === 1 ? norm : 1 - norm;
+        });
+      });
+
+      const cx = W / 2;
+      const psPanel = document.getElementById('playstyle-panel');
+      const panelRect  = psPanel ? psPanel.getBoundingClientRect() : null;
+      const wrapRect   = radarWrap.getBoundingClientRect();
+      const topOffset  = panelRect ? wrapRect.top - panelRect.top : 0;
+      const cy = panelRect ? panelRect.height / 2 - topOffset : H / 2;
+      const angleSlice = (Math.PI * 2) / N;
+      const rScale = d3.scaleLinear().domain([0, 1]).range([0, radius]);
+
+      const svg = d3.select(radarSvgEl)
+        .attr('width', W).attr('height', H)
+        .style('overflow', 'visible');
+      const g = svg.append('g').attr('transform', `translate(${cx},${cy})`);
+
+      // Concentric grid rings
+      for (let lvl = 1; lvl <= 4; lvl++) {
+        const r = radius * lvl / 4;
+        const pts = d3.range(N).map(i => {
+          const angle = i * angleSlice - Math.PI / 2;
+          return [Math.cos(angle) * r, Math.sin(angle) * r];
+        });
+        g.append('polygon')
+         .attr('points', pts.map(p => p.join(',')).join(' '))
+         .attr('fill', 'none')
+         .attr('stroke', 'rgba(212,169,100,0.08)')
+         .attr('stroke-width', 1);
+      }
+
+      // Axes + labels
+      radarAxes.forEach((ax, i) => {
+        const angle = i * angleSlice - Math.PI / 2;
+        const cos = Math.cos(angle), sin = Math.sin(angle);
+
+        g.append('line').attr('x1', 0).attr('y1', 0)
+         .attr('x2', cos * radius).attr('y2', sin * radius)
+         .attr('stroke', 'rgba(212,169,100,0.12)').attr('stroke-width', 1);
+
+        const lx = cos * (radius + 18);
+        const ly = sin * (radius + 18);
+        const anchor = Math.abs(cos) < 0.3 ? 'middle' : cos < 0 ? 'end' : 'start';
+        const axMissing = axisHasMissing(ax);
+        const labelText = axMissing ? ax.label + ' *' : ax.label;
+
+        const textEl = g.append('text')
+         .attr('x', lx).attr('y', ly)
+         .attr('text-anchor', anchor)
+         .attr('dominant-baseline', 'middle')
+         .attr('fill', axMissing ? 'rgba(230,126,34,0.7)' : 'rgba(212,169,100,0.65)')
+         .attr('font-family', 'Spiegel').attr('font-size', 10)
+         .text(labelText)
+         .style('cursor', 'help');
+
+        // Build tooltip: description + formula, then per-region unavailable lines
+        const missingForAxis = activeData.filter(r => r[ax.key] == null).map(r => r.region);
+        const missingLines = missingForAxis
+          .map(r => `<span style="color:rgba(230,126,34,0.85)">${r}: data unavailable</span>`)
+          .join('<br>');
+        const tooltipHtml =
+          `<strong style="color:var(--gold-mid)">${ax.label}</strong><br>` +
+          `${ax.desc}<br>` +
+          `<span style="color:rgba(212,169,100,0.5);font-size:11px">${ax.calc}</span>` +
+          (missingLines ? `<br>${missingLines}` : '');
+
+        textEl
+         .on('mouseover', evt => showTooltip(tooltipHtml, evt.clientX, evt.clientY))
+         .on('mouseout', hideTooltip);
+      });
+
+      // Region polygons — mechanical open/close animation
+      const newRegionPts = {};
+
+      // Step 1: animate OUT regions being removed (ghost polygons contracting to center)
+      if (sizeUnchanged) {
+        Object.entries(prevRegionPts).forEach(([region, oldPts]) => {
+          if (normed.some(r => r.region === region)) return; // region still active
+          const color = REGION_COLORS[region] || '#d4a964';
+          const centerStr = oldPts.map(() => '0,0').join(' ');
+          const ghostPoly = g.append('polygon')
+            .attr('points', oldPts.map(p => p.join(',')).join(' '))
+            .attr('fill', color).attr('fill-opacity', 0.1)
+            .attr('stroke', color).attr('stroke-width', 1.5).attr('stroke-opacity', 0.75)
+            .style('pointer-events', 'none');
+          ghostPoly.transition().duration(250).ease(d3.easeCubicIn)
+            .attr('points', centerStr)
+            .attr('fill-opacity', 0)
+            .attr('stroke-opacity', 0)
+            .remove();
+          oldPts.forEach(([px, py]) => {
+            g.append('circle').attr('cx', px).attr('cy', py).attr('r', 2.5)
+              .attr('fill', color).attr('opacity', 0.8).style('pointer-events', 'none')
+              .transition().duration(250).ease(d3.easeCubicIn)
+              .attr('cx', 0).attr('cy', 0).attr('opacity', 0).remove();
+          });
+        });
+      }
+
+      // Step 2: draw active region polygons — expand from center if new, morph if existing
+      normed.forEach(r => {
+        const color = REGION_COLORS[r.region] || '#d4a964';
+        const pts = radarAxes.map((ax, i) => {
+          const angle = i * angleSlice - Math.PI / 2;
+          const val = r.vals[ax.key] ?? 0;
+          return [Math.cos(angle) * rScale(val), Math.sin(angle) * rScale(val)];
+        });
+        newRegionPts[r.region] = pts.map(p => [...p]);
+
+        const prevPts = sizeUnchanged ? prevRegionPts[r.region] : null;
+        const isNew   = !prevPts;
+        const startPts = isNew ? pts.map(() => [0, 0]) : prevPts;
+
+        const poly = g.append('polygon')
+          .attr('points', startPts.map(p => p.join(',')).join(' '))
+          .attr('fill', color).attr('fill-opacity', 0.1)
+          .attr('stroke', color).attr('stroke-width', 1.5).attr('stroke-opacity', 0.75);
+
+        if (isNew || sizeUnchanged) {
+          poly.transition().duration(isNew ? 480 : 320).ease(d3.easeCubicOut)
+            .attr('points', pts.map(p => p.join(',')).join(' '));
+        }
+
+        pts.forEach(([px, py], i) => {
+          const sx = startPts[i][0], sy = startPts[i][1];
+          const c = g.append('circle').attr('cx', sx).attr('cy', sy).attr('r', 2.5)
+            .attr('fill', color).attr('opacity', 0.8);
+          if (sx !== px || sy !== py) {
+            c.transition().duration(isNew ? 480 : 320).ease(d3.easeCubicOut)
+              .attr('cx', px).attr('cy', py);
+          }
+        });
+      });
+
+      // Save current state for next animation cycle
+      _radarPrevPts  = newRegionPts;
+      _radarPrevSize = { W: containerW_now, H: containerH_now };
+
+      // Legend anchored to bottom-left corner of the SVG (absolute coords)
+      const legendG = svg.append('g')
+        .attr('transform', `translate(8,${H - normed.length * 14 - 8})`);
+      normed.forEach((r, i) => {
+        const color = REGION_COLORS[r.region] || '#d4a964';
+        legendG.append('line')
+         .attr('x1', 0).attr('y1', i * 14 + 5)
+         .attr('x2', 10).attr('y2', i * 14 + 5)
+         .attr('stroke', color).attr('stroke-width', 2);
+        legendG.append('text')
+         .attr('x', 14).attr('y', i * 14 + 9)
+         .attr('fill', color).attr('font-family', 'Spiegel').attr('font-size', 9)
+         .text(r.region);
+      });
+    }
+
+    /* ════════════════════════════════════════════════════════════════
+       Apply HextechFrame borders on load
+    ════════════════════════════════════════════════════════════════ */
+    document.addEventListener('DOMContentLoaded', () => {
+
+      /* Filters bar — capture frame ref for entrance animation */
+      const filtersFrame = new HextechFrame(document.getElementById('filters'), {
+        cs: 14, ci: 4,
+        innerBorder: true,
+      });
+
+      /* Pick/Ban and Playstyle panels — capture refs */
+      const panelFrames = [];
+      document.querySelectorAll('.bottom-panel').forEach(el => {
+        panelFrames.push(new HextechFrame(el, { cs: 14, ci: 4, innerBorder: true }));
+      });
+
+      /* Pick/Ban listeners */
+      initPickBanListeners();
+
+      /* Playstyle listeners + resize */
+      initPlaystyleListeners();
+      new ResizeObserver(() => {
+        if (psView === 'radar') refreshPlaystyle();
+        else syncScrollbar();
+      }).observe(document.getElementById('ps-radar-svg-wrap'));
+      new ResizeObserver(syncScrollbar).observe(document.getElementById('ps-table-scroll'));
+      new ResizeObserver(syncPBScrollbar).observe(document.getElementById('pb-scroll-outer'));
+
+      /* Restore filters if returning from a team page */
+      const _saved = sessionStorage.getItem('overview_filters');
+      if (_saved) {
+        try {
+          const f = JSON.parse(_saved);
+          if (Array.isArray(f.regions)) {
+            state.regions = new Set(f.regions);
+            document.querySelectorAll('.region-btn').forEach(b =>
+              b.classList.toggle('active', state.regions.has(b.dataset.region)));
+          }
+          if (f.split) {
+            state.split = f.split;
+            document.querySelectorAll('.split-btn').forEach(b =>
+              b.classList.toggle('active', b.dataset.split === f.split));
+          }
+        } catch(e) {}
+      }
+
+      /* Team deep-dive selector */
+      const _teamSel = document.getElementById('overview-team-select');
+      if (_teamSel) {
+        const _leagueOrder = ['LCK','LPL','LEC','LTA N','LCP'];
+        const _byLeague = {};
+        Object.entries(TEAM_STATS).forEach(([name, data]) => {
+          if (!_byLeague[data.league]) _byLeague[data.league] = [];
+          _byLeague[data.league].push(name);
+        });
+        _leagueOrder.forEach(lg => {
+          if (!_byLeague[lg]) return;
+          const grp = document.createElement('optgroup');
+          grp.label = lg;
+          _byLeague[lg]
+            .sort((a, b) => (TEAM_STATS[b].winRate || 0) - (TEAM_STATS[a].winRate || 0))
+            .forEach(name => {
+              const opt = document.createElement('option');
+              opt.value = name;
+              opt.textContent = `${name}  ${TEAM_STATS[name].winRate.toFixed(0)}%`;
+              grp.appendChild(opt);
+            });
+          _teamSel.appendChild(grp);
+        });
+      }
+      document.getElementById('deep-dive-btn').addEventListener('click', () => {
+        const sel = document.getElementById('overview-team-select');
+        if (sel && sel.value)
+          window.location.href = `team_motion.html?team=${encodeURIComponent(sel.value)}`;
+      });
+
+      /* Initial render (no card/row animation — entrance handles section reveal) */
+      updateDashboard();
+
+      /* ══════════════════════════════════════════════════════════════
+         ENTRANCE SEQUENCE — motion.md staged reveal
+         frame → glow → lines → content → data → idle
+      ══════════════════════════════════════════════════════════════ */
+      const page          = document.querySelector('.page');
+      const topnav        = document.querySelector('.topnav');
+      const backLink      = document.querySelector('.back-link');
+      const pageTitle     = document.querySelector('.page-title');
+      const filtersEl     = document.getElementById('filters');
+      const dividers      = [...document.querySelectorAll('.divider')];
+      const teamsTitle    = document.querySelector('.teams-title');
+      const teamsRow      = document.getElementById('teams-row');
+      const bottomPanels  = [...document.querySelectorAll('.bottom-panel')];
+
+      // Hide elements that will be revealed in sequence
+      [filtersEl, teamsTitle, teamsRow].forEach(el => { if (el) el.style.opacity = '0'; });
+      bottomPanels.forEach(el => el.style.opacity = '0');
+
+      // t=0   : Page fades from black
+      fadeIn(page, 0, motion.fast * 2);
+
+      // t=80  : Back-link fades in
+      slideUp(backLink, 80, motion.fast);
+
+      // t=140 : Page title slides up
+      slideUp(pageTitle, 140, motion.medium);
+
+      // t=240 : Filters frame traces (line-draw animation)
+      filtersFrame.animateEntrance(240, 550);
+
+      // t=320 : Filters content fades in
+      fadeIn(filtersEl, 320, motion.medium);
+
+      // t=540 : Divider 1 activates — gem pulses + lines burst open
+      if (dividers[0]) activateDivider(dividers[0], 540);
+
+      // t=680 : "Top Teams" title fades in
+      fadeIn(teamsTitle, 680, motion.fast);
+
+      // t=760 : Team cards pulse in from center (staggered via CSS animation-delay)
+      setTimeout(() => {
+        _ovAnimateCards = true;
+        if (teamsRow) {
+          d3.select(teamsRow).style('opacity', 1);
+          [...teamsRow.querySelectorAll('.team-card')].forEach((card, ci, arr) => {
+            const mid = (arr.length - 1) / 2;
+            card.classList.add('team-card-anim');
+            card.style.animationDelay = `${Math.abs(ci - mid) * 80}ms`;
+          });
+        }
+        _ovAnimateCards = false;
+      }, 760);
+
+      // t=1050 : Divider 2 activates
+      if (dividers[1]) activateDivider(dividers[1], 1050);
+
+      // t=1180+ : Bottom panels appear, staggered left-to-right
+      bottomPanels.forEach((panel, i) => {
+        const t = 1180 + i * 130;
+        panelFrames[i].animateEntrance(t, 480);
+        fadeIn(panel, t + 60, motion.medium);
+      });
+    });
+  </script>
+</body>
+</html>
